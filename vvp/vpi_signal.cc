@@ -1008,6 +1008,10 @@ static vpiHandle signal_put_value(vpiHandle ref, s_vpi_value*vp, int flags)
 	    rfp->node->force_vec4(val, mask);
       } else if (net_flag && !dynamic_cast<vvp_island_port*>(rfp->node->fun)) {
 	    rfp->node->send_vec4(val, vthread_get_wt_context());
+      } else if (dynamic_cast<vvp_wide_fun_core*>(rfp->node->fun)) {
+	      // The ports of this device are not for assignments to its
+	      // output variable. Report it like other such devices.
+	    rfp->node->fun->vvp_net_fun_t::recv_vec4(dest, val, vthread_get_wt_context());
       } else {
 	    vvp_send_vec4(dest, val, vthread_get_wt_context());
       }

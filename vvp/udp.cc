@@ -978,11 +978,10 @@ void vvp_udp_fun_core::recv_vec4_from_inputs(unsigned)
  * The input values are kept only as bits of the current_ masks, so do
  * not also store them as vectors in the base class.
  */
-void vvp_udp_fun_core::dispatch_vec4_from_input_(unsigned port,
-						 const vvp_vector4_t&bit)
+inline void vvp_udp_fun_core::input_(unsigned port, const vvp_vector4_t&bit)
 {
 	/* For now, assume udps are 1-bit wide. */
-      assert(port < port_count() && bit.size() == 1);
+      assert(bit.size() == 1);
 
       unsigned long mask = 1UL << port;
 
@@ -1016,6 +1015,25 @@ void vvp_udp_fun_core::dispatch_vec4_from_input_(unsigned port,
       schedule_functor(this);
 }
 
+void vvp_udp_fun_core::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
+				 vvp_context_t)
+{
+      input_(port.port(), bit);
+}
+
+void vvp_udp_fun_core::recv_vec4_pv(vvp_net_ptr_t port, const vvp_vector4_t&bit,
+				    unsigned base, unsigned vwid,
+				    vvp_context_t context)
+{
+      recv_vec4_pv_(port, bit, base, vwid, context);
+}
+
+void vvp_udp_fun_core::dispatch_vec4_from_input_(unsigned port,
+						 const vvp_vector4_t&bit)
+{
+      input_(port, bit);
+}
+
 
 /*
  * This function is called by the parser in response to a .udp
@@ -1036,6 +1054,12 @@ void compile_udp_functor(char*label, char*type,
       define_functor_symbol(label, ptr);
       free(label);
 
-      wide_inputs_connect(core, argc, argv);
+	// The net of the UDP has four input ports that nothing else uses.
+	// Connect the first inputs directly to it. Only inputs past those
+	// need the extra nets that lead to a wide functor.
+      const unsigned direct = argc < 4 ? argc : 4;
+      inputs_connect(ptr, direct, argv);
+      if (argc > direct)
+	    wide_inputs_connect(core, argc-direct, argv+direct, direct);
       free(argv);
 }

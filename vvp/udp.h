@@ -237,9 +237,23 @@ class vvp_udp_fun_core  : public vvp_wide_fun_core, private vvp_gen_event_s {
       vvp_udp_fun_core(vvp_net_t*net, vvp_udp_s*def);
       ~vvp_udp_fun_core() override;
 
+	// The first four inputs arrive at the ports of the UDP's own net,
+	// the others by way of wide functors.
+      void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
+		     vvp_context_t) override;
+      void recv_vec4_pv(vvp_net_ptr_t port, const vvp_vector4_t&bit,
+			unsigned base, unsigned vwid, vvp_context_t) override;
       void recv_vec4_from_inputs(unsigned) override;
 
+#ifndef CHECK_WITH_VALGRIND
+	// These stay until the end, so keep them close to the nets.
+      static void* operator new(std::size_t size)
+      { return vvp_net_fun_t::operator new(size); }
+      static void operator delete(void*) { }
+#endif
+
     private:
+      void input_(unsigned port, const vvp_vector4_t&bit);
       void dispatch_vec4_from_input_(unsigned port, const vvp_vector4_t&bit) override;
       void run_run() override;
 

@@ -1679,7 +1679,8 @@ void inputs_connect(vvp_net_t*fdx, unsigned argc, struct symb_s*argv)
 }
 
 void wide_inputs_connect(vvp_wide_fun_core*core,
-			 unsigned argc, struct symb_s*argv)
+			 unsigned argc, struct symb_s*argv,
+			 unsigned first_port)
 {
 	/* Create input functors to receive values from the
 	   network. These functors pass the data to the core. */
@@ -1690,7 +1691,7 @@ void wide_inputs_connect(vvp_wide_fun_core*core,
 	    if (base+trans > argc)
 		  trans = argc - base;
 
-	    vvp_wide_fun_t*cur = new vvp_wide_fun_t(core, base);
+	    vvp_wide_fun_t*cur = new vvp_wide_fun_t(core, first_port+base);
 	    vvp_net_t*ptr = new vvp_net_t;
 	    ptr->fun = cur;
 
