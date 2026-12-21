@@ -446,6 +446,29 @@ static bool decode_tchk_pair(p_vpi_delay delays, __vpiScope*scope, int kind,
       return true;
 }
 
+/*
+ * The SDF annotator asks for exact limits in two steps, marked by the
+ * append_flag. It gives the limits of each check in the instance (1), and
+ * then has them applied together (2). If that is not possible nothing
+ * changes, which the annotator sees when it reads the limits back.
+ */
+template <class T> static bool put_exact_limits(p_vpi_delay delays, __vpiScope*scope,
+						int kind, T*fun)
+{
+      if (!delays || delays->append_flag == 0) return false;
+      if (delays->append_flag == 2) {
+	    tchk_apply_exact(scope);
+	    return true;
+      }
+      if (delays->no_of_delays != 2 || !delays->da) return true;
+      tchk_limit pair[2];
+      if (decode_tchk_pair(delays, scope, kind, true, true, pair)) {
+	    fun->requested[0] = pair[0];
+	    fun->requested[1] = pair[1];
+      }
+      return true;
+}
+
 void __vpiTchkRecRem::vpi_get_delays(p_vpi_delay delays)
 {
       get_tchk_pair(delays, scope_, {fun_->recovery_limit_, fun_->negative_recovery},
@@ -454,6 +477,12 @@ void __vpiTchkRecRem::vpi_get_delays(p_vpi_delay delays)
 
 void __vpiTchkRecRem::vpi_put_delays(p_vpi_delay delays)
 {
+      if (put_exact_limits(delays, scope_, vpiRecrem, fun_)) return;
+      if (fun_->exact) {
+	    vpi_printf("VPI ERROR: the limits in %s depend on each other and cannot "
+		       "be changed one by one\n", scope_->vpi_get_str(vpiFullName));
+	    return;
+      }
       if (!delays || delays->no_of_delays != 2 || !delays->da ||
           delays->mtm_flag || delays->append_flag || delays->pulsere_flag) return;
       if (fun_->static_signed()) {
@@ -529,6 +558,12 @@ void __vpiTchkSetupHold::vpi_get_delays(p_vpi_delay delays)
 
 void __vpiTchkSetupHold::vpi_put_delays(p_vpi_delay delays)
 {
+      if (put_exact_limits(delays, scope_, vpiSetupHold, fun_)) return;
+      if (fun_->exact) {
+	    vpi_printf("VPI ERROR: the limits in %s depend on each other and cannot "
+		       "be changed one by one\n", scope_->vpi_get_str(vpiFullName));
+	    return;
+      }
       if (!delays || delays->no_of_delays != 2 || !delays->da ||
           delays->mtm_flag || delays->append_flag || delays->pulsere_flag) return;
       // Replacing this static negative limit can require a different clock

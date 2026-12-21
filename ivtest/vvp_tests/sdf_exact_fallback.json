@@ -1,0 +1,10 @@
+{
+    "type": "normal",
+    "source": "sdf_exact_fallback.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-s", "t"],
+    "vvp-args-extended": ["-sdf-exact", "-sdf-warn"],
+    "gold": "sdf_exact_fallback",
+    "vlog95": {
+        "gold": "sdf_exact_fallback-vlog95"
+    }
+}

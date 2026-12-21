@@ -1,0 +1,218 @@
+SDF INFO: Loading ivltests/sdf_exact_limits.sdf from ivltests/sdf_exact_limits.v:26
+SDF INFO: ivltests/sdf_exact_limits.sdf:1: Version: 3.0
+SDF INFO: ivltests/sdf_exact_limits.sdf:1: Timescale: 1ps
+SDF INFO: ivltests/sdf_exact_limits.sdf:9: RECREM R -> C annotated ($recrem in tb.u7)
+SDF INFO: ivltests/sdf_exact_limits.sdf:9: SETUPHOLD D -> C annotated ($setuphold in tb.u7)
+SDF INFO: ivltests/sdf_exact_limits.sdf:9: SETUPHOLD D -> C annotated ($setuphold in tb.u7)
+SDF INFO: ivltests/sdf_exact_limits.sdf:10: RECREM R -> C annotated ($recrem in tb.u8)
+SDF INFO: ivltests/sdf_exact_limits.sdf:10: SETUPHOLD D -> C annotated ($setuphold in tb.u8)
+SDF INFO: ivltests/sdf_exact_limits.sdf:10: SETUPHOLD D -> C annotated ($setuphold in tb.u8)
+SDF INFO: ivltests/sdf_exact_limits.sdf: the combined timing checks in 10 instances use the exact limits.
+Timing violation: $setuphold setup at 4000 (module units), interval=114 limit=156, ivltests/sdf_exact_limits.v:12, scope=tb.u7
+Timing violation: $recrem recovery at 4000 (module units), interval=104 limit=233, ivltests/sdf_exact_limits.v:12, scope=tb.u7
+Timing violation: $recrem recovery at 4000 (module units), interval=104 limit=141, ivltests/sdf_exact_limits.v:9, scope=tb.u9
+Timing violation: $setuphold setup at 4000 (module units), interval=114 limit=294, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $setuphold setup at 4000 (module units), interval=27 limit=131, ivltests/sdf_exact_limits.v:9, scope=tb.u0
+    at the pins: clock at 4000, data at 3886, limits setup=218 hold=-86
+Timing violation: $recrem recovery at 4000 (module units), interval=104 limit=170, ivltests/sdf_exact_limits.v:9, scope=tb.u0
+Timing violation: $setuphold setup at 4000 (module units), interval=114 limit=219, ivltests/sdf_exact_limits.v:12, scope=tb.u5
+Timing violation: $recrem recovery at 4089 (module units), interval=1 limit=97, ivltests/sdf_exact_limits.v:12, scope=tb.u2
+    at the pins: control at 3896, clock at 4000, limits recovery=200 removal=-102
+Timing violation: $setuphold hold at 4164 (module units), interval=164 limit=199, ivltests/sdf_exact_limits.v:9, scope=tb.u8
+Timing violation: $setuphold hold at 4164 (module units), interval=164 limit=277, ivltests/sdf_exact_limits.v:12, scope=tb.u7
+Timing violation: $setuphold hold at 4164 (module units), interval=164 limit=166, ivltests/sdf_exact_limits.v:12, scope=tb.u11
+Timing violation: $setuphold hold at 4164 (module units), interval=164 limit=184, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $recrem recovery at 4202 (module units), interval=104 limit=206, ivltests/sdf_exact_limits.v:9, scope=tb.u4
+Timing violation: $setuphold hold at 4253 (module units), interval=164 limit=229, ivltests/sdf_exact_limits.v:12, scope=tb.u2
+Timing violation: $setuphold hold at 4269 (module units), interval=164 limit=286, ivltests/sdf_exact_limits.v:12, scope=tb.u1
+K 0 001000010000 111110110111
+Timing violation: $setuphold setup at 8000 (module units), interval=75 limit=95, ivltests/sdf_exact_limits.v:9, scope=tb.u8
+Timing violation: $setuphold setup at 8000 (module units), interval=75 limit=156, ivltests/sdf_exact_limits.v:12, scope=tb.u7
+Timing violation: $setuphold setup at 8000 (module units), interval=75 limit=294, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $setuphold setup at 8000 (module units), interval=75 limit=219, ivltests/sdf_exact_limits.v:12, scope=tb.u5
+Timing violation: $setuphold setup at 8009 (module units), interval=243 limit=298, ivltests/sdf_exact_limits.v:12, scope=tb.u3
+K 1 000000000000 111110111111
+Timing violation: $setuphold hold at 12220 (module units), interval=220 limit=287, ivltests/sdf_exact_limits.v:9, scope=tb.u8
+Timing violation: $setuphold hold at 12220 (module units), interval=220 limit=258, ivltests/sdf_exact_limits.v:12, scope=tb.u5
+Timing violation: $setuphold hold at 12220 (module units), interval=211 limit=261, ivltests/sdf_exact_limits.v:12, scope=tb.u3
+    at the pins: clock at 12000, data at 12220, limits setup=-8 hold=270
+Timing violation: $setuphold hold at 12220 (module units), interval=131 limit=206, ivltests/sdf_exact_limits.v:12, scope=tb.u2
+    at the pins: clock at 12000, data at 12220, limits setup=-88 hold=295
+K 2 111111111111 111110111111
+Timing violation: $setuphold setup at 16000 (module units), interval=144 limit=217, ivltests/sdf_exact_limits.v:9, scope=tb.u8
+Timing violation: $setuphold setup at 16000 (module units), interval=118 limit=168, ivltests/sdf_exact_limits.v:9, scope=tb.u9
+    at the pins: clock at 16000, data at 15757, limits setup=293 hold=-124
+Timing violation: $setuphold setup at 16000 (module units), interval=58 limit=124, ivltests/sdf_exact_limits.v:9, scope=tb.u9
+    at the pins: clock at 16000, data at 15856, limits setup=210 hold=-85
+Timing violation: $setuphold setup at 16000 (module units), interval=243 limit=294, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $setuphold setup at 16000 (module units), interval=144 limit=209, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $setuphold setup at 16000 (module units), interval=134 limit=231, ivltests/sdf_exact_limits.v:12, scope=tb.u5
+    at the pins: clock at 16000, data at 15856, limits setup=241 hold=-9
+Timing violation: $setuphold setup at 16009 (module units), interval=144 limit=298, ivltests/sdf_exact_limits.v:12, scope=tb.u3
+Timing violation: $setuphold setup at 16089 (module units), interval=144 limit=209, ivltests/sdf_exact_limits.v:12, scope=tb.u2
+Timing violation: $setuphold setup at 16105 (module units), interval=144 limit=206, ivltests/sdf_exact_limits.v:12, scope=tb.u1
+Timing violation: $setuphold hold at 16157 (module units), interval=157 limit=287, ivltests/sdf_exact_limits.v:9, scope=tb.u8
+Timing violation: $setuphold hold at 16157 (module units), interval=157 limit=258, ivltests/sdf_exact_limits.v:12, scope=tb.u5
+Timing violation: $setuphold hold at 16157 (module units), interval=148 limit=261, ivltests/sdf_exact_limits.v:12, scope=tb.u3
+    at the pins: clock at 16000, data at 16157, limits setup=-8 hold=270
+Timing violation: $setuphold hold at 16157 (module units), interval=68 limit=206, ivltests/sdf_exact_limits.v:12, scope=tb.u2
+    at the pins: clock at 16000, data at 16157, limits setup=-88 hold=295
+Timing violation: $setuphold hold at 16157 (module units), interval=157 limit=163, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+K 3 111111111111 111110111111
+Timing violation: $recrem removal at 20096 (module units), interval=96 limit=239, ivltests/sdf_exact_limits.v:12, scope=tb.u7
+Timing violation: $recrem removal at 20096 (module units), interval=96 limit=152, ivltests/sdf_exact_limits.v:9, scope=tb.u9
+Timing violation: $recrem removal at 20096 (module units), interval=96 limit=199, ivltests/sdf_exact_limits.v:9, scope=tb.u0
+Timing violation: $recrem removal at 20105 (module units), interval=96 limit=136, ivltests/sdf_exact_limits.v:12, scope=tb.u3
+Timing violation: $recrem removal at 20173 (module units), interval=68 limit=204, ivltests/sdf_exact_limits.v:12, scope=tb.u1
+    at the pins: control at 20096, clock at 20000, limits recovery=-27 removal=232
+Timing violation: $recrem removal at 20298 (module units), interval=96 limit=215, ivltests/sdf_exact_limits.v:9, scope=tb.u4
+K 4 000000000000 111110111111
+Timing violation: $setuphold setup at 24000 (module units), interval=125 limit=156, ivltests/sdf_exact_limits.v:12, scope=tb.u7
+Timing violation: $setuphold setup at 24000 (module units), interval=0 limit=168, ivltests/sdf_exact_limits.v:9, scope=tb.u9
+    at the pins: clock at 24000, data at 23875, limits setup=293 hold=-124
+Timing violation: $setuphold setup at 24000 (module units), interval=125 limit=294, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $setuphold setup at 24000 (module units), interval=38 limit=131, ivltests/sdf_exact_limits.v:9, scope=tb.u0
+    at the pins: clock at 24000, data at 23875, limits setup=218 hold=-86
+Timing violation: $setuphold setup at 24000 (module units), interval=125 limit=219, ivltests/sdf_exact_limits.v:12, scope=tb.u5
+K 5 000000000000 111110111111
+K 6 000000000000 111110111111
+Timing violation: $setuphold setup at 32000 (module units), interval=172 limit=217, ivltests/sdf_exact_limits.v:9, scope=tb.u8
+Timing violation: $setuphold setup at 32000 (module units), interval=115 limit=156, ivltests/sdf_exact_limits.v:12, scope=tb.u7
+Timing violation: $setuphold setup at 32000 (module units), interval=86 limit=124, ivltests/sdf_exact_limits.v:9, scope=tb.u9
+    at the pins: clock at 32000, data at 31828, limits setup=210 hold=-85
+Timing violation: $setuphold setup at 32000 (module units), interval=115 limit=294, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $setuphold setup at 32000 (module units), interval=172 limit=209, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $setuphold setup at 32000 (module units), interval=28 limit=131, ivltests/sdf_exact_limits.v:9, scope=tb.u0
+    at the pins: clock at 32000, data at 31885, limits setup=218 hold=-86
+Timing violation: $setuphold setup at 32000 (module units), interval=115 limit=219, ivltests/sdf_exact_limits.v:12, scope=tb.u5
+Timing violation: $setuphold setup at 32000 (module units), interval=162 limit=231, ivltests/sdf_exact_limits.v:12, scope=tb.u5
+    at the pins: clock at 32000, data at 31828, limits setup=241 hold=-9
+Timing violation: $setuphold setup at 32009 (module units), interval=172 limit=298, ivltests/sdf_exact_limits.v:12, scope=tb.u3
+Timing violation: $setuphold setup at 32089 (module units), interval=172 limit=209, ivltests/sdf_exact_limits.v:12, scope=tb.u2
+Timing violation: $setuphold setup at 32105 (module units), interval=172 limit=206, ivltests/sdf_exact_limits.v:12, scope=tb.u1
+Timing violation: $setuphold hold at 32172 (module units), interval=172 limit=199, ivltests/sdf_exact_limits.v:9, scope=tb.u8
+Timing violation: $setuphold hold at 32172 (module units), interval=172 limit=277, ivltests/sdf_exact_limits.v:12, scope=tb.u7
+Timing violation: $setuphold hold at 32172 (module units), interval=172 limit=184, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $setuphold hold at 32261 (module units), interval=172 limit=229, ivltests/sdf_exact_limits.v:12, scope=tb.u2
+Timing violation: $setuphold hold at 32277 (module units), interval=172 limit=286, ivltests/sdf_exact_limits.v:12, scope=tb.u1
+K 7 001000010000 111110111111
+Timing violation: $setuphold setup at 36000 (module units), interval=25 limit=217, ivltests/sdf_exact_limits.v:9, scope=tb.u8
+Timing violation: $setuphold setup at 36000 (module units), interval=25 limit=119, ivltests/sdf_exact_limits.v:12, scope=tb.u7
+Timing violation: $setuphold setup at 36000 (module units), interval=34 limit=168, ivltests/sdf_exact_limits.v:9, scope=tb.u9
+    at the pins: clock at 36000, data at 35841, limits setup=293 hold=-124
+Timing violation: $setuphold setup at 36000 (module units), interval=159 limit=294, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $setuphold setup at 36000 (module units), interval=25 limit=209, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $setuphold setup at 36000 (module units), interval=72 limit=131, ivltests/sdf_exact_limits.v:9, scope=tb.u0
+    at the pins: clock at 36000, data at 35841, limits setup=218 hold=-86
+Timing violation: $setuphold setup at 36000 (module units), interval=25 limit=79, ivltests/sdf_exact_limits.v:9, scope=tb.u0
+Timing violation: $setuphold setup at 36000 (module units), interval=159 limit=219, ivltests/sdf_exact_limits.v:12, scope=tb.u5
+Timing violation: $setuphold setup at 36000 (module units), interval=15 limit=231, ivltests/sdf_exact_limits.v:12, scope=tb.u5
+    at the pins: clock at 36000, data at 35975, limits setup=241 hold=-9
+Timing violation: $setuphold setup at 36000 (module units), interval=25 limit=69, ivltests/sdf_exact_limits.v:12, scope=tb.u11
+Timing violation: $setuphold setup at 36009 (module units), interval=25 limit=298, ivltests/sdf_exact_limits.v:12, scope=tb.u3
+Timing violation: $setuphold setup at 36089 (module units), interval=25 limit=209, ivltests/sdf_exact_limits.v:12, scope=tb.u2
+Timing violation: $setuphold setup at 36105 (module units), interval=25 limit=206, ivltests/sdf_exact_limits.v:12, scope=tb.u1
+K 8 110111111111 111110111111
+Timing violation: $recrem removal at 40110 (module units), interval=110 limit=239, ivltests/sdf_exact_limits.v:12, scope=tb.u7
+Timing violation: $recrem removal at 40110 (module units), interval=110 limit=152, ivltests/sdf_exact_limits.v:9, scope=tb.u9
+Timing violation: $recrem removal at 40110 (module units), interval=110 limit=199, ivltests/sdf_exact_limits.v:9, scope=tb.u0
+Timing violation: $recrem removal at 40119 (module units), interval=110 limit=136, ivltests/sdf_exact_limits.v:12, scope=tb.u3
+Timing violation: $setuphold hold at 40138 (module units), interval=138 limit=287, ivltests/sdf_exact_limits.v:9, scope=tb.u8
+Timing violation: $setuphold hold at 40138 (module units), interval=138 limit=258, ivltests/sdf_exact_limits.v:12, scope=tb.u5
+Timing violation: $setuphold hold at 40138 (module units), interval=129 limit=261, ivltests/sdf_exact_limits.v:12, scope=tb.u3
+    at the pins: clock at 40000, data at 40138, limits setup=-8 hold=270
+Timing violation: $setuphold hold at 40138 (module units), interval=49 limit=206, ivltests/sdf_exact_limits.v:12, scope=tb.u2
+    at the pins: clock at 40000, data at 40138, limits setup=-88 hold=295
+Timing violation: $setuphold hold at 40138 (module units), interval=138 limit=142, ivltests/sdf_exact_limits.v:12, scope=tb.u11
+Timing violation: $setuphold hold at 40138 (module units), interval=138 limit=163, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $recrem removal at 40187 (module units), interval=82 limit=204, ivltests/sdf_exact_limits.v:12, scope=tb.u1
+    at the pins: control at 40110, clock at 40000, limits recovery=-27 removal=232
+Timing violation: $recrem removal at 40312 (module units), interval=110 limit=215, ivltests/sdf_exact_limits.v:9, scope=tb.u4
+K 9 000000000000 111110111111
+Timing violation: $setuphold setup at 44000 (module units), interval=41 limit=95, ivltests/sdf_exact_limits.v:9, scope=tb.u8
+Timing violation: $setuphold setup at 44000 (module units), interval=41 limit=156, ivltests/sdf_exact_limits.v:12, scope=tb.u7
+Timing violation: $setuphold setup at 44000 (module units), interval=41 limit=294, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $setuphold setup at 44000 (module units), interval=41 limit=219, ivltests/sdf_exact_limits.v:12, scope=tb.u5
+Timing violation: $setuphold setup at 44000 (module units), interval=41 limit=72, ivltests/sdf_exact_limits.v:12, scope=tb.u11
+K 10 001000000001 111110111111
+Timing violation: $setuphold hold at 48132 (module units), interval=132 limit=199, ivltests/sdf_exact_limits.v:9, scope=tb.u8
+Timing violation: $setuphold hold at 48132 (module units), interval=132 limit=277, ivltests/sdf_exact_limits.v:12, scope=tb.u7
+Timing violation: $setuphold hold at 48132 (module units), interval=132 limit=166, ivltests/sdf_exact_limits.v:12, scope=tb.u11
+Timing violation: $setuphold hold at 48132 (module units), interval=132 limit=184, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $setuphold hold at 48141 (module units), interval=132 limit=155, ivltests/sdf_exact_limits.v:12, scope=tb.u3
+Timing violation: $setuphold hold at 48221 (module units), interval=132 limit=229, ivltests/sdf_exact_limits.v:12, scope=tb.u2
+Timing violation: $setuphold hold at 48237 (module units), interval=132 limit=286, ivltests/sdf_exact_limits.v:12, scope=tb.u1
+K 11 000000010000 111110111111
+Timing violation: $setuphold setup at 52000 (module units), interval=57 limit=95, ivltests/sdf_exact_limits.v:9, scope=tb.u8
+Timing violation: $setuphold setup at 52000 (module units), interval=160 limit=217, ivltests/sdf_exact_limits.v:9, scope=tb.u8
+Timing violation: $setuphold setup at 52000 (module units), interval=57 limit=156, ivltests/sdf_exact_limits.v:12, scope=tb.u7
+Timing violation: $setuphold setup at 52000 (module units), interval=74 limit=124, ivltests/sdf_exact_limits.v:9, scope=tb.u9
+    at the pins: clock at 52000, data at 51840, limits setup=210 hold=-85
+Timing violation: $setuphold setup at 52000 (module units), interval=57 limit=294, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $setuphold setup at 52000 (module units), interval=160 limit=209, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $setuphold setup at 52000 (module units), interval=57 limit=219, ivltests/sdf_exact_limits.v:12, scope=tb.u5
+Timing violation: $setuphold setup at 52000 (module units), interval=150 limit=231, ivltests/sdf_exact_limits.v:12, scope=tb.u5
+    at the pins: clock at 52000, data at 51840, limits setup=241 hold=-9
+Timing violation: $setuphold setup at 52000 (module units), interval=57 limit=72, ivltests/sdf_exact_limits.v:12, scope=tb.u11
+Timing violation: $setuphold setup at 52009 (module units), interval=160 limit=298, ivltests/sdf_exact_limits.v:12, scope=tb.u3
+Timing violation: $setuphold setup at 52089 (module units), interval=160 limit=209, ivltests/sdf_exact_limits.v:12, scope=tb.u2
+Timing violation: $setuphold setup at 52105 (module units), interval=160 limit=206, ivltests/sdf_exact_limits.v:12, scope=tb.u1
+K 12 001000000001 111110111111
+Timing violation: $recrem recovery at 56000 (module units), interval=24 limit=59, ivltests/sdf_exact_limits.v:9, scope=tb.u8
+Timing violation: $recrem recovery at 56000 (module units), interval=24 limit=233, ivltests/sdf_exact_limits.v:12, scope=tb.u7
+Timing violation: $recrem recovery at 56000 (module units), interval=24 limit=141, ivltests/sdf_exact_limits.v:9, scope=tb.u9
+Timing violation: $recrem recovery at 56000 (module units), interval=24 limit=170, ivltests/sdf_exact_limits.v:9, scope=tb.u0
+Timing violation: $recrem recovery at 56009 (module units), interval=24 limit=65, ivltests/sdf_exact_limits.v:12, scope=tb.u3
+Timing violation: $setuphold hold at 56037 (module units), interval=37 limit=199, ivltests/sdf_exact_limits.v:9, scope=tb.u8
+Timing violation: $setuphold hold at 56037 (module units), interval=37 limit=277, ivltests/sdf_exact_limits.v:12, scope=tb.u7
+Timing violation: $setuphold hold at 56037 (module units), interval=37 limit=166, ivltests/sdf_exact_limits.v:12, scope=tb.u11
+Timing violation: $setuphold hold at 56037 (module units), interval=37 limit=184, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $setuphold hold at 56037 (module units), interval=37 limit=84, ivltests/sdf_exact_limits.v:9, scope=tb.u0
+Timing violation: $recrem recovery at 56041 (module units), interval=24 limit=89, ivltests/sdf_exact_limits.v:12, scope=tb.u6
+Timing violation: $setuphold hold at 56046 (module units), interval=37 limit=155, ivltests/sdf_exact_limits.v:12, scope=tb.u3
+Timing violation: $setuphold hold at 56126 (module units), interval=37 limit=229, ivltests/sdf_exact_limits.v:12, scope=tb.u2
+Timing violation: $setuphold hold at 56142 (module units), interval=37 limit=286, ivltests/sdf_exact_limits.v:12, scope=tb.u1
+Timing violation: $setuphold hold at 56175 (module units), interval=175 limit=287, ivltests/sdf_exact_limits.v:9, scope=tb.u8
+Timing violation: $setuphold hold at 56175 (module units), interval=175 limit=258, ivltests/sdf_exact_limits.v:12, scope=tb.u5
+Timing violation: $setuphold hold at 56175 (module units), interval=166 limit=261, ivltests/sdf_exact_limits.v:12, scope=tb.u3
+    at the pins: clock at 56000, data at 56175, limits setup=-8 hold=270
+Timing violation: $setuphold hold at 56175 (module units), interval=86 limit=206, ivltests/sdf_exact_limits.v:12, scope=tb.u2
+    at the pins: clock at 56000, data at 56175, limits setup=-88 hold=295
+Timing violation: $recrem recovery at 56202 (module units), interval=24 limit=206, ivltests/sdf_exact_limits.v:9, scope=tb.u4
+K 13 000001010000 111111111111
+Timing violation: $setuphold setup at 60000 (module units), interval=106 limit=156, ivltests/sdf_exact_limits.v:12, scope=tb.u7
+Timing violation: $setuphold setup at 60000 (module units), interval=106 limit=294, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $setuphold setup at 60000 (module units), interval=19 limit=131, ivltests/sdf_exact_limits.v:9, scope=tb.u0
+    at the pins: clock at 60000, data at 59894, limits setup=218 hold=-86
+Timing violation: $setuphold setup at 60000 (module units), interval=106 limit=219, ivltests/sdf_exact_limits.v:12, scope=tb.u5
+K 14 000000000000 111111111111
+Timing violation: $setuphold hold at 64260 (module units), interval=260 limit=277, ivltests/sdf_exact_limits.v:12, scope=tb.u7
+Timing violation: $setuphold hold at 64365 (module units), interval=260 limit=286, ivltests/sdf_exact_limits.v:12, scope=tb.u1
+K 15 000000000000 111111111111
+K 16 111111111111 111111111111
+K 17 111111111111 111111111111
+Timing violation: $setuphold hold at 76259 (module units), interval=259 limit=277, ivltests/sdf_exact_limits.v:12, scope=tb.u7
+Timing violation: $setuphold hold at 76364 (module units), interval=259 limit=286, ivltests/sdf_exact_limits.v:12, scope=tb.u1
+K 18 000000000000 111111111111
+Timing violation: $setuphold setup at 80000 (module units), interval=168 limit=217, ivltests/sdf_exact_limits.v:9, scope=tb.u8
+Timing violation: $setuphold setup at 80000 (module units), interval=120 limit=168, ivltests/sdf_exact_limits.v:9, scope=tb.u9
+    at the pins: clock at 80000, data at 79755, limits setup=293 hold=-124
+Timing violation: $setuphold setup at 80000 (module units), interval=82 limit=124, ivltests/sdf_exact_limits.v:9, scope=tb.u9
+    at the pins: clock at 80000, data at 79832, limits setup=210 hold=-85
+Timing violation: $setuphold setup at 80000 (module units), interval=245 limit=294, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $setuphold setup at 80000 (module units), interval=168 limit=209, ivltests/sdf_exact_limits.v:9, scope=tb.u10
+Timing violation: $setuphold setup at 80000 (module units), interval=158 limit=231, ivltests/sdf_exact_limits.v:12, scope=tb.u5
+    at the pins: clock at 80000, data at 79832, limits setup=241 hold=-9
+Timing violation: $setuphold setup at 80009 (module units), interval=168 limit=298, ivltests/sdf_exact_limits.v:12, scope=tb.u3
+Timing violation: $setuphold setup at 80089 (module units), interval=168 limit=209, ivltests/sdf_exact_limits.v:12, scope=tb.u2
+Timing violation: $setuphold setup at 80105 (module units), interval=168 limit=206, ivltests/sdf_exact_limits.v:12, scope=tb.u1
+K 19 111111111111 111111111111
+K 20 000000000000 111111111111
+K 21 000000000000 111111111111
+K 22 111111111111 111111111111
+Timing violation: $setuphold setup at 96009 (module units), interval=293 limit=298, ivltests/sdf_exact_limits.v:12, scope=tb.u3
+K 23 111111111111 111111111111
+Timing violation: $setuphold setup at 100000 (module units), interval=221 limit=231, ivltests/sdf_exact_limits.v:12, scope=tb.u5
+    at the pins: clock at 100000, data at 99769, limits setup=241 hold=-9
+Timing violation: $setuphold setup at 100009 (module units), interval=231 limit=298, ivltests/sdf_exact_limits.v:12, scope=tb.u3
+K 24 111111111111 111111111111

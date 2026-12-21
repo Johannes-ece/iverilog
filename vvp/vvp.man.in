@@ -154,6 +154,12 @@ to print information about the annotation.
 This is shorthand for \-sdf\-info \-sdf\-warn.
 
 .TP 8
+.B -sdf-exact
+Use the exact signed limits of $setuphold and $recrem checks from an SDF
+file, by giving each cell its own delays for the clock, the asynchronous
+controls, and for rising and falling data.
+
+.TP 8
 .B +pulse_r/\fIN\fR, \fB+pulse_e/\fIN\fR
 Set the reject and error limit of module paths to N percent of the path
 delay. Shorter pulses than the reject limit disappear, and shorter ones
