@@ -1,0 +1,8 @@
+VPI ERROR: cannot change signed SETUPHOLD data shift after delivery or scheduling
+SDF WARNING: ivltests/sdf_exact_fallback.sdf:4: sorry: negative HOLD on combined SETUPHOLD in t.u cannot shift its delayed data; keeping SETUP 200 and HOLD 1000 ticks.
+SDF WARNING: ivltests/sdf_exact_fallback.sdf:5: sorry: negative SETUP limit on combined SETUPHOLD in t.u is not currently supported; using zero.
+SDF WARNING: $setuphold in t.u may report violations that are none: posedge D, hold is 1000 and not -150 ticks.
+SDF WARNING: $setuphold in t.u may report violations that are none: negedge D, setup is 0 and not -5 ticks.
+SDF WARNING: ivltests/sdf_exact_fallback.sdf: 0 timing checks may miss violations, and 2 may report violations that are none.
+Timing violation: $setuphold hold at 20.01 (module units), interval=0.01 limit=0.02, ivltests/sdf_exact_fallback.v:11, scope=t.u
+Timing violation: $setuphold setup at 40.01 (module units), interval=0.15 limit=0.2, ivltests/sdf_exact_fallback.v:10, scope=t.u

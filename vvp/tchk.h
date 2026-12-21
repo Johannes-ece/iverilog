@@ -151,6 +151,30 @@ struct vvp_recrem_group {
       vvp_net_t*raw_control;
 };
 
+/*
+ * Exact signed limits.
+ *
+ * With the usual scheme all users of a data signal share one delayed copy,
+ * and some combinations of negative limits cannot be met. In particular, the
+ * windows for rising and falling data of a latch often need different data
+ * delays. The exact scheme finds a delay for the clock, for each asynchronous
+ * control, and for rising and for falling data, so that in the delayed time
+ * every window contains the clock edge:
+ *
+ *     -HOLD < data - clock < SETUP,  -RECOVERY < clock - control < REMOVAL
+ *
+ * That is possible if each window with a negative limit contains a tick. The
+ * cell gets the delayed signals and so stores the correct value, and the
+ * checks are exact.
+ */
+struct tchk_exact_delays {
+      vvp_time64_t rise = 0, fall = 0;
+};
+
+// Solve and apply the requested limits of all the $setuphold and $recrem
+// checks in the scope. Return nil, or the reason why nothing was changed.
+extern const char* tchk_apply_exact(__vpiScope*scope);
+
 /* A combined declaration is one observable timing check, with independent
  * reference/data histories and recovery/removal limits. */
 class vvp_fun_tchk_recrem : public vvp_net_fun_t {
@@ -171,7 +195,15 @@ class vvp_fun_tchk_recrem : public vvp_net_fun_t {
       const char* configure(tchk_limit recovery, tchk_limit removal, bool signed_request);
       void approximate_signed();
 
+      vvp_fun_tchk_delay*clock_stream = nullptr;
+      vvp_fun_tchk_delay*control_stream = nullptr;
+      tchk_limit requested[2] = {{0,false},{0,false}};
+      bool exact = false;
+      void exact_event(bool reference) { process_events(reference, !reference); }
+
     private:
+      friend class tchk_exact_solver;
+      vvp_time64_t exact_clock_ = 0, exact_control_ = 0;
       tchk_signal_pair signals_;
       std::unique_ptr<vvp_recrem_group> startup_group_;
       vvp_time64_t clock_shift_ = 0, control_shift_ = 0;
@@ -196,7 +228,7 @@ class vvp_fun_tchk_recrem : public vvp_net_fun_t {
 // timing declarations or explicitly named delayed wires receive that stream.
 class vvp_fun_tchk_delay : public vvp_net_fun_t {
     public:
-      explicit vvp_fun_tchk_delay(vvp_net_t*output) : output_(output) { }
+      explicit vvp_fun_tchk_delay(vvp_net_t*output);
       void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t& value,
                      vvp_context_t context) override;
       const char* configure(const vvp_fun_tchk_setuphold*changed, vvp_time64_t setup,
@@ -204,6 +236,11 @@ class vvp_fun_tchk_delay : public vvp_net_fun_t {
       const char* configure_initial();
       const char* configure_reference(vvp_fun_tchk_setuphold*changed,
                      vvp_time64_t setup, vvp_time64_t hold, bool negative);
+      // Use separate delays for rising and falling values.
+      void set_exact(const tchk_exact_delays&delays);
+      bool can_set_exact() const;
+      void deliver_exact(struct tchk_exact_value_s*event);
+
       std::vector<vvp_fun_tchk_setuphold*> checks;
       std::vector<vvp_net_t*> reference_checks;
       vvp_time64_t shift = 0;
@@ -221,6 +258,13 @@ class vvp_fun_tchk_delay : public vvp_net_fun_t {
       vvp_bit4_t last_raw_ = BIT4_X;
       bool data_delivered_or_queued_ = false;
       bool transport_started_ = false;
+      struct exact_state;
+      std::unique_ptr<exact_state> exact_;
+      void recv_exact_(vvp_bit4_t before, vvp_bit4_t after);
+      friend class tchk_exact_solver;
+
+    public:
+      ~vvp_fun_tchk_delay() override;
 };
 
 class vvp_fun_tchk_setuphold : public vvp_net_fun_t {
@@ -248,7 +292,16 @@ class vvp_fun_tchk_setuphold : public vvp_net_fun_t {
                      vvp_context_t) override;
       __vpiTchkSetupHold* vpi_tchk;
 
+      vvp_fun_tchk_delay*clock_stream = nullptr;
+      tchk_limit requested[2] = {{0,false},{0,false}};
+      bool exact = false;
+      void exact_event(bool reference) { process_events(reference, !reference); }
+
     private:
+      friend class tchk_exact_solver;
+      vvp_time64_t exact_clock_ = 0, exact_data_ = 0;
+      vvp_time64_t clock_delay_() const { return exact ? exact_clock_ : reference_shift; }
+      vvp_time64_t data_delay_() const { return exact ? exact_data_ : data_transport->shift; }
       vvp_bit4_t previous_[2];
       int reference_edge_, data_edge_;
       unsigned condition_values_[2];

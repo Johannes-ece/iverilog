@@ -137,6 +137,33 @@ arguments to control aspects of SDF support.
 
   Print warnings and info messages.
 
+* -sdf-exact
+
+  Use the exact signed limits of ``$setuphold`` and ``$recrem`` checks.
+
+  Normally all users of a data signal share one delayed copy, and a negative
+  limit that does not fit is replaced by zero, which can report violations
+  where there are none. Latches often have such limits, since their windows
+  for rising and falling data do not overlap. With this option each cell gets
+  its own delay for the clock, for each asynchronous control, and for rising
+  and for falling data, such that every window contains the clock edge. The
+  checks then compare the times at the pins with the limits as they are in the
+  SDF file, and the cell stores the value that follows from them. Each delay is
+  the smallest that fits. For data that changes inside the window this decides
+  which value the cell stores, unless the model makes it ``x`` on a violation.
+
+  This needs an annotation at time 0, checks without conditions, stamp or
+  enable events, and data bit selects, an edge for each event, and a window
+  that contains a time step for each check with a negative limit. The model has
+  to use the delayed signals that the checks declare. A cell for which this is
+  not possible is annotated as without the option; ``-sdf-warn`` lists the
+  limits that differ from those in the file.
+
+  The delays are inside the cell. An output that depends on a delayed signal
+  cannot change before that signal, even if the path delay is shorter. Whether
+  a message says setup or hold (or recovery or removal) for a negative limit
+  depends on these delays; the line below it has the times at the pins.
+
 Pulse Limits
 ^^^^^^^^^^^^
 

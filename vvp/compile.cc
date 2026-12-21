@@ -1426,6 +1426,21 @@ void compile_cleanup(void)
                   compile_errors += 1;
             }
       }
+	// Exact limits can be requested later, and need the delayed signals.
+      auto delayed_signal = [](const std::string&name) -> vvp_fun_tchk_delay* {
+	    auto pos = timing_delays.find(name);
+	    return pos == timing_delays.end() ? nullptr
+		  : static_cast<vvp_fun_tchk_delay*>(pos->second->fun);
+      };
+      for (const auto&group : setuphold_references)
+	    for (auto*net : group.second)
+		  static_cast<vvp_fun_tchk_setuphold*>(net->fun)->clock_stream
+			= delayed_signal(group.first);
+      for (const auto&link : signed_recrem_links) {
+	    auto*rr = static_cast<vvp_fun_tchk_recrem*>(link.net->fun);
+	    rr->clock_stream = delayed_signal(link.clock);
+	    rr->control_stream = delayed_signal(link.control);
+      }
       if (!signed_recrem_links.empty() || !setuphold_references.empty()) {
             const auto aliases = aliased_timing_sources();
             for (const auto& link : signed_recrem_links) {

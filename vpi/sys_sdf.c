@@ -32,6 +32,7 @@
 
 int sdf_flag_warning = 0;
 int sdf_flag_inform = 0;
+static int sdf_flag_exact = 0;
 int sdf_min_typ_max;
 
   /* Scope of the $sdf_annotate call. Annotation starts here. */
@@ -800,6 +801,9 @@ static void check_command_line_args(void)
 	    if (strcmp(vlog_info.argv[idx],"-sdf-warn") == 0) {
 		  sdf_flag_warning = 1;
 
+	    } else if (strcmp(vlog_info.argv[idx],"-sdf-exact") == 0) {
+		  sdf_flag_exact = 1;
+
 	    } else if (strcmp(vlog_info.argv[idx],"-sdf-info") == 0) {
 		  sdf_flag_inform = 1;
 
@@ -1162,7 +1166,9 @@ static bool sdf_same_limit(struct sdf_signed_limit a, struct sdf_signed_limit b)
  */
 struct sdf_limit_request {
       vpiHandle check;
+      bool done;
       bool defined[2];
+      double asked[2]; /* as in the file */
       struct sdf_signed_limit limit[2];
       int lineno;
 };
@@ -1211,6 +1217,7 @@ static void sdf_note_request(vpiHandle check, vpiHandle scope, unsigned which,
       struct sdf_limit_request*req = &limit_requests[limit_request_table[slot]-1];
       req->defined[which] = true;
       req->limit[which] = limit;
+      req->asked[which] = value->value / sdf_delay_scale(scope);
       req->lineno = lineno;
 }
 
@@ -1355,9 +1362,12 @@ static void sdf_report_limits(const struct sdf_limit_request*req,
       vpi_printf(".\n");
 }
 
+static void sdf_set_deferred(void);
+
 static void sdf_finish_limits(void)
 {
       unsigned long weaker_count = 0, stricter_count = 0;
+      if (sdf_flag_exact) sdf_set_deferred();
       for (size_t idx = 0; idx < limit_request_count; idx += 1) {
             const struct sdf_limit_request*req = &limit_requests[idx];
             struct sdf_signed_limit in_use[2] = {{0}};
@@ -1555,6 +1565,104 @@ static enum sdf_pair_result sdf_try_recrem(vpiHandle check, vpiHandle scope,
  * and RECREM.
  * Standard cross-mapping updates standalone checks and the corresponding
  * combined limit slots. An omitted slot retains the existing object value. */
+static void sdf_set_recrem_check(vpiHandle check, int target, int check_type,
+                                 const char*reference_name, const char*data_name,
+                                 struct sdf_delay_s recovery, struct sdf_delay_s removal,
+                                 int lineno, struct sdf_negative_reports*reported,
+                                 bool may_defer)
+{
+      const char* name = check_type == vpiRecovery ? "RECOVERY" :
+                         check_type == vpiRemoval ? "REMOVAL" : "RECREM";
+      vpiHandle scope = vpi_handle(vpiScope, check);
+      double scale = sdf_delay_scale(scope);
+      double scaled_recovery = fmax(0.0, recovery.value) * scale;
+      double scaled_removal = fmax(0.0, removal.value) * scale;
+      // Validate the record before any write, including both supplied
+      // values when the record also addresses a standalone peer.
+      if ((recovery.defined && !sdf_tchk_limit_valid(scaled_recovery, scope)) ||
+          (removal.defined && !sdf_tchk_limit_valid(scaled_removal, scope))) {
+            vpi_printf("SDF ERROR: %s:%d: unrepresentable %s limit\n",
+                       sdf_fname, lineno, name);
+            return;
+      }
+      const struct sdf_delay_s asked_recovery = {recovery.defined, recovery.value * scale};
+      const struct sdf_delay_s asked_removal = {removal.defined, removal.value * scale};
+      if (target != vpiRemoval)
+            sdf_note_request(check, scope, 0, &asked_recovery, lineno);
+      if (target != vpiRecovery)
+            sdf_note_request(check, scope, 1, &asked_removal, lineno);
+      if (sdf_flag_exact && may_defer && target == vpiRecrem) return;
+      s_vpi_time values[2];
+      s_vpi_delay delays;
+      memset(values, 0, sizeof values);
+      memset(&delays, 0, sizeof delays);
+      delays.da = values;
+      delays.no_of_delays = target == vpiRecrem ? 2 : 1;
+      delays.time_type = vpiScaledRealTime;
+      if (target == vpiRecrem) {
+            const bool negative = (recovery.defined && recovery.value < 0) ||
+                                  (removal.defined && removal.value < 0);
+            struct sdf_signed_limit old[2] = {{0}};
+            if (!sdf_get_limit_pair(check, scope, negative, old)) {
+                  vpi_printf("SDF ERROR: %s:%d: cannot read RECREM limits in %s.\n",
+                             sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
+                  return;
+            }
+            const bool was_signed = old[0].negative || old[1].negative;
+            if ((negative || was_signed) && check_type == vpiRecrem) {
+                  const struct sdf_delay_s input[] = {
+                        {recovery.defined, recovery.value * scale},
+                        {removal.defined, removal.value * scale}
+                  };
+                  struct sdf_tchk_update update = {0};
+                  enum sdf_pair_result result = sdf_try_recrem(check, scope, input, old,
+                        lineno, reported, &update);
+                  if (sdf_flag_inform && (result == PAIR_CHANGED || result == PAIR_SAME)) {
+                        update.unchanged = result == PAIR_SAME;
+                        sdf_tchk_info(lineno, name, reference_name,
+                                      data_name, target, scope, update, NULL);
+                  }
+                  if (result != PAIR_RETAINED) return;
+            }
+            if (was_signed) {
+                  vpi_printf("SDF ERROR: %s:%d: cannot replace the bound signed "
+                             "RECREM in %s; limits unchanged.\n",
+                             sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
+                  return;
+            }
+            delays.time_type = vpiSimTime;
+            for (unsigned i = 0; i < 2; ++i) {
+                  values[i].type = vpiSimTime;
+                  values[i].high = old[i].magnitude >> 32;
+                  values[i].low = old[i].magnitude & 0xffffffff;
+            }
+            if (recovery.defined)
+                  sdf_tchk_limit_time(scaled_recovery, scope, &values[0]);
+            if (removal.defined)
+                  sdf_tchk_limit_time(scaled_removal, scope, &values[1]);
+      } else {
+            values[0].type = vpiScaledRealTime;
+            values[0].real = target == vpiRecovery ? scaled_recovery : scaled_removal;
+      }
+      sdf_report_negative_limits(target, scope, lineno, recovery.value,
+                                 removal.value, reported, false);
+      vpi_put_delays(check, &delays);
+      if (sdf_flag_inform) {
+            struct sdf_tchk_update update = {0};
+            update.zero_first = target != vpiRemoval &&
+                                recovery.defined && recovery.value < 0;
+            update.zero_second = target != vpiRecovery &&
+                                 removal.defined && removal.value < 0;
+            const double *limit = NULL;
+            if (check_type == vpiRecovery && !update.zero_first)
+                  limit = &scaled_recovery;
+            if (check_type == vpiRemoval && !update.zero_second)
+                  limit = &scaled_removal;
+            sdf_tchk_info(lineno, name, reference_name, data_name,
+                          target, scope, update, limit);
+      }
+}
+
 static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_port_s reference,
                                   struct sdf_tchk_port_s data,
                                   struct sdf_delay_s recovery,
@@ -1595,93 +1703,8 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
                 !sdf_tchk_terminal_matches(check, vpiTchkRefTerm, reference))
                   continue;
             matches += 1;
-            vpiHandle scope = vpi_handle(vpiScope, check);
-            double scale = sdf_delay_scale(scope);
-            double scaled_recovery = fmax(0.0, recovery.value) * scale;
-            double scaled_removal = fmax(0.0, removal.value) * scale;
-            // Validate the record before any write, including both supplied
-            // values when the record also addresses a standalone peer.
-            if ((recovery.defined && !sdf_tchk_limit_valid(scaled_recovery, scope)) ||
-                (removal.defined && !sdf_tchk_limit_valid(scaled_removal, scope))) {
-                  vpi_printf("SDF ERROR: %s:%d: unrepresentable %s limit\n",
-                             sdf_fname, lineno, name);
-                  continue;
-            }
-            const struct sdf_delay_s asked_recovery = {recovery.defined, recovery.value * scale};
-            const struct sdf_delay_s asked_removal = {removal.defined, removal.value * scale};
-            if (target != vpiRemoval)
-                  sdf_note_request(check, scope, 0, &asked_recovery, lineno);
-            if (target != vpiRecovery)
-                  sdf_note_request(check, scope, 1, &asked_removal, lineno);
-            s_vpi_time values[2];
-            s_vpi_delay delays;
-            memset(values, 0, sizeof values);
-            memset(&delays, 0, sizeof delays);
-            delays.da = values;
-            delays.no_of_delays = target == vpiRecrem ? 2 : 1;
-            delays.time_type = vpiScaledRealTime;
-            if (target == vpiRecrem) {
-                  const bool negative = (recovery.defined && recovery.value < 0) ||
-                                        (removal.defined && removal.value < 0);
-                  struct sdf_signed_limit old[2] = {{0}};
-                  if (!sdf_get_limit_pair(check, scope, negative, old)) {
-                        vpi_printf("SDF ERROR: %s:%d: cannot read RECREM limits in %s.\n",
-                                   sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
-                        continue;
-                  }
-                  const bool was_signed = old[0].negative || old[1].negative;
-                  if ((negative || was_signed) && check_type == vpiRecrem) {
-                        const struct sdf_delay_s input[] = {
-                              {recovery.defined, recovery.value * scale},
-                              {removal.defined, removal.value * scale}
-                        };
-                        struct sdf_tchk_update update = {0};
-                        enum sdf_pair_result result = sdf_try_recrem(check, scope, input, old,
-                              lineno, &reported, &update);
-                        if (sdf_flag_inform && (result == PAIR_CHANGED || result == PAIR_SAME)) {
-                              update.unchanged = result == PAIR_SAME;
-                              sdf_tchk_info(lineno, name, reference.port.string_val,
-                                            data.port.string_val, target, scope, update, NULL);
-                        }
-                        if (result != PAIR_RETAINED) continue;
-                  }
-                  if (was_signed) {
-                        vpi_printf("SDF ERROR: %s:%d: cannot replace the bound signed "
-                                   "RECREM in %s; limits unchanged.\n",
-                                   sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
-                        continue;
-                  }
-                  delays.time_type = vpiSimTime;
-                  for (unsigned i = 0; i < 2; ++i) {
-                        values[i].type = vpiSimTime;
-                        values[i].high = old[i].magnitude >> 32;
-                        values[i].low = old[i].magnitude & 0xffffffff;
-                  }
-                  if (recovery.defined)
-                        sdf_tchk_limit_time(scaled_recovery, scope, &values[0]);
-                  if (removal.defined)
-                        sdf_tchk_limit_time(scaled_removal, scope, &values[1]);
-            } else {
-                  values[0].type = vpiScaledRealTime;
-                  values[0].real = target == vpiRecovery ? scaled_recovery : scaled_removal;
-            }
-            sdf_report_negative_limits(target, scope, lineno, recovery.value,
-                                       removal.value, &reported, false);
-            vpi_put_delays(check, &delays);
-            if (sdf_flag_inform) {
-                  struct sdf_tchk_update update = {0};
-                  update.zero_first = target != vpiRemoval &&
-                                      recovery.defined && recovery.value < 0;
-                  update.zero_second = target != vpiRecovery &&
-                                       removal.defined && removal.value < 0;
-                  const double *limit = NULL;
-                  if (check_type == vpiRecovery && !update.zero_first)
-                        limit = &scaled_recovery;
-                  if (check_type == vpiRemoval && !update.zero_second)
-                        limit = &scaled_removal;
-                  sdf_tchk_info(lineno, name, reference.port.string_val, data.port.string_val,
-                                target, scope, update, limit);
-            }
+            sdf_set_recrem_check(check, target, check_type, reference.port.string_val,
+                                    data.port.string_val, recovery, removal, lineno, &reported, true);
       }
       if (!matches)
             vpi_printf("SDF ERROR: %s:%d: Unable to match %s %s -> %s in %s\n",
@@ -1873,6 +1896,207 @@ static bool sdf_has_standalone_clock_check(vpiHandle scope, vpiHandle ref)
  * combined limit slots. Use the existing limit for an omitted slot when
  * checking the resulting window. A nonpositive window can clear a retained
  * negative HOLD even when the record supplies only SETUP. */
+static void sdf_set_setuphold_check(vpiHandle check, int target, int check_type,
+                                 const char*data_name, const char*reference_name,
+                                 struct sdf_delay_s setup, struct sdf_delay_s hold,
+                                 int lineno, struct sdf_negative_reports*reported,
+                                 bool may_defer)
+{
+      const char* name = check_type == vpiSetup ? "SETUP" :
+                         check_type == vpiHold ? "HOLD" : "SETUPHOLD";
+      vpiHandle scope = vpi_handle(vpiScope, check);
+      double scale = sdf_delay_scale(scope);
+      double scaled_setup = fmax(0.0, setup.value) * scale;
+      double scaled_hold = fmax(0.0, hold.value) * scale;
+      bool signed_hold = false;
+      bool late_qualified = false;
+      if (target == vpiSetupHold && (setup.value < 0 || hold.value < 0)) {
+            vpiHandle ref = vpi_handle(vpiTchkRefTerm, check);
+            vpiHandle dat = vpi_handle(vpiTchkDataTerm, check);
+            bool qualified = vpi_handle(vpiCondition, ref) || vpi_handle(vpiCondition, dat);
+            bool edges = vpi_get(vpiEdge, ref) != vpiNoEdge &&
+                         vpi_get(vpiEdge, dat) != vpiNoEdge;
+            if (setup.value < 0 && !qualified && edges &&
+                !sdf_has_standalone_clock_check(scope, ref))
+                  scaled_setup = setup.value * scale;
+            scaled_hold = hold.value * scale;
+            signed_hold = setup.value >= 0 && (!qualified || edges);
+            if (signed_hold && qualified) {
+                  s_vpi_time now = {0};
+                  now.type = vpiSimTime;
+                  vpi_get_time(NULL, &now);
+                  late_qualified = now.high || now.low;
+            }
+      }
+      if ((setup.defined && !sdf_tchk_limit_valid(fabs(scaled_setup), scope)) ||
+          (hold.defined && !sdf_tchk_limit_valid(fabs(scaled_hold), scope))) {
+            vpi_printf("SDF ERROR: %s:%d: unrepresentable %s limit\n",
+                       sdf_fname, lineno, name);
+            return;
+      }
+      const struct sdf_delay_s asked_setup = {setup.defined, setup.value * scale};
+      const struct sdf_delay_s asked_hold = {hold.defined, hold.value * scale};
+      if (target != vpiHold)
+            sdf_note_request(check, scope, 0, &asked_setup, lineno);
+      if (target != vpiSetup)
+            sdf_note_request(check, scope, 1, &asked_hold, lineno);
+      if (sdf_flag_exact && may_defer && target == vpiSetupHold) return;
+      struct sdf_tchk_update update = {0};
+      update.zero_first = target != vpiHold && setup.defined &&
+                          setup.value < 0 && scaled_setup >= 0;
+      if (target == vpiSetupHold) {
+            struct sdf_delay_s setup_limit = {setup.defined, scaled_setup};
+            struct sdf_delay_s hold_limit = {hold.defined, scaled_hold};
+            if (!sdf_put_setuphold_pair(check, scope, setup_limit, &hold_limit,
+                                        lineno, signed_hold, late_qualified, &update))
+                  return;
+            scaled_hold = hold_limit.value;
+            sdf_report_negative_limits(target, scope, lineno,
+                                       scaled_setup < 0 ? 0.0 : setup.value,
+                                       scaled_hold < 0 ? 0.0 : hold.value,
+                                       reported, update.unchanged);
+      } else {
+            update.zero_second = target == vpiHold && hold.defined && hold.value < 0;
+            sdf_report_negative_limits(target, scope, lineno, setup.value,
+                                       hold.value, reported, false);
+            s_vpi_time value = {0};
+            s_vpi_delay delays = {0};
+            value.type = vpiScaledRealTime;
+            value.real = target == vpiSetup ? scaled_setup : scaled_hold;
+            delays.da = &value;
+            delays.no_of_delays = 1;
+            delays.time_type = vpiScaledRealTime;
+            vpi_put_delays(check, &delays);
+      }
+      if (sdf_flag_inform) {
+            const double *limit = NULL;
+            if (check_type == vpiSetup && !update.zero_first)
+                  limit = &scaled_setup;
+            if (check_type == vpiHold && !update.zero_second)
+                  limit = &scaled_hold;
+            sdf_tchk_info(lineno, name, data_name, reference_name,
+                          target, scope, update, limit);
+      }
+}
+
+/*
+ * Ask for the limits of all the checks in an instance together. The run time
+ * then delays each signal such that every limit holds exactly, or it changes
+ * nothing if that is not possible.
+ */
+static void sdf_apply_exact(vpiHandle scope)
+{
+      vpiHandle checks = vpi_iterate(vpiTchk, scope);
+      vpiHandle check, last = 0;
+      bool any_negative = false;
+      s_vpi_delay delays = {0};
+      while (checks && (check = vpi_scan(checks))) {
+            if (!sdf_is_pair(vpi_get(vpiTchkType, check))) continue;
+            struct sdf_signed_limit use[2] = {{0}};
+            if (!sdf_get_limit_pair(check, scope, true, use)) {
+                  vpi_free_object(checks);
+                  return;
+            }
+            size_t slot = limit_request_table[limit_request_slot(check)];
+            s_vpi_time values[2] = {{0}};
+            for (unsigned idx = 0; idx < 2; idx += 1) {
+                  if (slot && limit_requests[slot-1].defined[idx])
+                        use[idx] = limit_requests[slot-1].limit[idx];
+                  if (use[idx].negative) any_negative = true;
+                  // Do not round a limit that a real cannot hold.
+                  PLI_UINT64 ticks;
+                  if (!sdf_real_magnitude(use[idx].real, scope, &ticks) ||
+                      ticks != use[idx].magnitude) {
+                        vpi_free_object(checks);
+                        return;
+                  }
+                  values[idx].type = vpiScaledRealTime;
+                  values[idx].real = use[idx].real;
+            }
+            delays.da = values;
+            delays.no_of_delays = 2;
+            delays.time_type = vpiScaledRealTime;
+            delays.append_flag = 1;
+            vpi_put_delays(check, &delays);
+            last = check;
+      }
+      // Without a negative limit the usual writes are exact.
+      if (!any_negative) return;
+      delays.da = 0;
+      delays.no_of_delays = 0;
+      delays.append_flag = 2;
+      vpi_put_delays(last, &delays);
+}
+
+/* Set the limits of one check on its own, as without -sdf-exact. A negative
+ * limit that is refused must not take the other one with it, so that goes
+ * first. */
+static void sdf_set_request(const struct sdf_limit_request*req)
+{
+      const int type = vpi_get(vpiTchkType, req->check);
+      const struct sdf_delay_s first = {req->defined[0], req->asked[0]};
+      const struct sdf_delay_s second = {req->defined[1], req->asked[1]};
+      struct sdf_negative_reports reported = {0};
+      char*data = strdup(vpi_get_str(vpiName,
+                         vpi_handle(vpiExpr, vpi_handle(vpiTchkDataTerm, req->check))));
+      char*ref = strdup(vpi_get_str(vpiName,
+                        vpi_handle(vpiExpr, vpi_handle(vpiTchkRefTerm, req->check))));
+      const struct sdf_delay_s omitted = {0, 0.0};
+      const bool split = first.defined && second.defined &&
+                         (first.value < 0) != (second.value < 0);
+      for (unsigned step = 0; step < (split ? 2 : 1); step += 1) {
+            const bool use_first = !split || (first.value >= 0) == (step == 0);
+            const bool use_second = !split || (second.value >= 0) == (step == 0);
+            if (type == vpiSetupHold)
+                  sdf_set_setuphold_check(req->check, type, type, data, ref,
+                                          use_first ? first : omitted, use_second ? second : omitted,
+                                          req->lineno, &reported, false);
+            else
+                  sdf_set_recrem_check(req->check, type, type, ref, data,
+                                       use_first ? first : omitted, use_second ? second : omitted,
+                                       req->lineno, &reported, false);
+      }
+      free(data);
+      free(ref);
+}
+
+static bool sdf_request_is_met(const struct sdf_limit_request*req)
+{
+      struct sdf_signed_limit in_use[2] = {{0}};
+      if (!sdf_limits_in_use(req->check, in_use)) return false;
+      return !(req->defined[0] && !sdf_same_limit(req->limit[0], in_use[0])) &&
+             !(req->defined[1] && !sdf_same_limit(req->limit[1], in_use[1]));
+}
+
+/* With -sdf-exact, the limits of combined checks wait until the whole file
+ * is read, since those of one instance depend on each other. */
+static void sdf_set_deferred(void)
+{
+      size_t exact_count = 0;
+      for (size_t idx = 0; idx < limit_request_count; idx += 1) {
+            if (limit_requests[idx].done ||
+                !sdf_is_pair(vpi_get(vpiTchkType, limit_requests[idx].check))) continue;
+            vpiHandle scope = vpi_handle(vpiScope, limit_requests[idx].check);
+            sdf_apply_exact(scope);
+            vpiHandle checks = vpi_iterate(vpiTchk, scope);
+            vpiHandle check;
+            bool exact = true;
+            while (checks && (check = vpi_scan(checks))) {
+                  size_t slot = limit_request_table[limit_request_slot(check)];
+                  if (!slot || !sdf_is_pair(vpi_get(vpiTchkType, check))) continue;
+                  struct sdf_limit_request*req = &limit_requests[slot-1];
+                  req->done = true;
+                  if (sdf_request_is_met(req)) continue;
+                  exact = false;
+                  sdf_set_request(req);
+            }
+            if (exact) exact_count += 1;
+      }
+      if (sdf_flag_inform)
+            vpi_printf("SDF INFO: %s: the combined timing checks in %lu instances "
+                       "use the exact limits.\n", sdf_fname, (unsigned long)exact_count);
+}
+
 static void sdf_setup_hold_values_cell(int check_type, struct sdf_tchk_port_s data,
                                   struct sdf_tchk_port_s reference,
                                   struct sdf_delay_s setup,
@@ -1913,78 +2137,8 @@ static void sdf_setup_hold_values_cell(int check_type, struct sdf_tchk_port_s da
                 !sdf_tchk_terminal_matches(check, vpiTchkRefTerm, reference))
                   continue;
             matches += 1;
-            vpiHandle scope = vpi_handle(vpiScope, check);
-            double scale = sdf_delay_scale(scope);
-            double scaled_setup = fmax(0.0, setup.value) * scale;
-            double scaled_hold = fmax(0.0, hold.value) * scale;
-            bool signed_hold = false;
-            bool late_qualified = false;
-            if (target == vpiSetupHold && (setup.value < 0 || hold.value < 0)) {
-                  vpiHandle ref = vpi_handle(vpiTchkRefTerm, check);
-                  vpiHandle dat = vpi_handle(vpiTchkDataTerm, check);
-                  bool qualified = vpi_handle(vpiCondition, ref) || vpi_handle(vpiCondition, dat);
-                  bool edges = vpi_get(vpiEdge, ref) != vpiNoEdge &&
-                               vpi_get(vpiEdge, dat) != vpiNoEdge;
-                  if (setup.value < 0 && !qualified && edges &&
-                      !sdf_has_standalone_clock_check(scope, ref))
-                        scaled_setup = setup.value * scale;
-                  scaled_hold = hold.value * scale;
-                  signed_hold = setup.value >= 0 && (!qualified || edges);
-                  if (signed_hold && qualified) {
-                        s_vpi_time now = {0};
-                        now.type = vpiSimTime;
-                        vpi_get_time(NULL, &now);
-                        late_qualified = now.high || now.low;
-                  }
-            }
-            if ((setup.defined && !sdf_tchk_limit_valid(fabs(scaled_setup), scope)) ||
-                (hold.defined && !sdf_tchk_limit_valid(fabs(scaled_hold), scope))) {
-                  vpi_printf("SDF ERROR: %s:%d: unrepresentable %s limit\n",
-                             sdf_fname, lineno, name);
-                  continue;
-            }
-            const struct sdf_delay_s asked_setup = {setup.defined, setup.value * scale};
-            const struct sdf_delay_s asked_hold = {hold.defined, hold.value * scale};
-            if (target != vpiHold)
-                  sdf_note_request(check, scope, 0, &asked_setup, lineno);
-            if (target != vpiSetup)
-                  sdf_note_request(check, scope, 1, &asked_hold, lineno);
-            struct sdf_tchk_update update = {0};
-            update.zero_first = target != vpiHold && setup.defined &&
-                                setup.value < 0 && scaled_setup >= 0;
-            if (target == vpiSetupHold) {
-                  struct sdf_delay_s setup_limit = {setup.defined, scaled_setup};
-                  struct sdf_delay_s hold_limit = {hold.defined, scaled_hold};
-                  if (!sdf_put_setuphold_pair(check, scope, setup_limit, &hold_limit,
-                                              lineno, signed_hold, late_qualified, &update))
-                        continue;
-                  scaled_hold = hold_limit.value;
-                  sdf_report_negative_limits(target, scope, lineno,
-                                             scaled_setup < 0 ? 0.0 : setup.value,
-                                             scaled_hold < 0 ? 0.0 : hold.value,
-                                             &reported, update.unchanged);
-            } else {
-                  update.zero_second = target == vpiHold && hold.defined && hold.value < 0;
-                  sdf_report_negative_limits(target, scope, lineno, setup.value,
-                                             hold.value, &reported, false);
-                  s_vpi_time value = {0};
-                  s_vpi_delay delays = {0};
-                  value.type = vpiScaledRealTime;
-                  value.real = target == vpiSetup ? scaled_setup : scaled_hold;
-                  delays.da = &value;
-                  delays.no_of_delays = 1;
-                  delays.time_type = vpiScaledRealTime;
-                  vpi_put_delays(check, &delays);
-            }
-            if (sdf_flag_inform) {
-                  const double *limit = NULL;
-                  if (check_type == vpiSetup && !update.zero_first)
-                        limit = &scaled_setup;
-                  if (check_type == vpiHold && !update.zero_second)
-                        limit = &scaled_hold;
-                  sdf_tchk_info(lineno, name, data.port.string_val, reference.port.string_val,
-                                target, scope, update, limit);
-            }
+            sdf_set_setuphold_check(check, target, check_type, data.port.string_val,
+                                    reference.port.string_val, setup, hold, lineno, &reported, true);
       }
       if (!matches)
             vpi_printf("SDF ERROR: %s:%d: Unable to match %s %s -> %s in %s\n",

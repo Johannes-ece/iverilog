@@ -23,7 +23,11 @@
 # include "schedule.h"
 # include "vpi_priv.h"
 # include "vvp_net_sig.h"
+# include <algorithm>
 # include <cmath>
+# include <cstdint>
+# include <map>
+# include <set>
 # include <utility>
 
 bool vpip_tchk_delay_to_ticks(double value, const __vpiScope* scope,
@@ -246,6 +250,29 @@ static bool tchk_event_matches(int selected_edge, vvp_bit4_t before,
 {
       if (before == after) return false;
       return selected_edge == 0 || edge(before, after) == selected_edge;
+}
+
+/*
+ * An edge at the pin of an exact check. It takes effect with the delay of
+ * its signal, after the cell has seen the delayed values of the same time.
+ * Otherwise the cell could overwrite the x that a notifier makes.
+ */
+template <class T> struct tchk_exact_edge_s : public vvp_gen_event_s {
+      tchk_exact_edge_s(T*c, bool r, bool l) : check(c), reference(r), last(l) { }
+      void run_run() override
+      {
+	    if (last) check->exact_event(reference);
+	    else schedule_generic(new tchk_exact_edge_s(check, reference, true),
+				  0, false, true, true);
+      }
+      T*check;
+      bool reference, last;
+};
+
+template <class T> static void schedule_exact_edge(T*check, bool reference, vvp_time64_t delay)
+{
+      schedule_generic(new tchk_exact_edge_s<T>(check, reference, false),
+		       delay, false, true, true);
 }
 
 void tchk_signal_pair::lookup_(__vpiHandle*reference_handle, __vpiHandle*data_handle)
@@ -534,6 +561,8 @@ void vvp_fun_tchk_recrem::approximate_signed()
 
 vvp_time64_t vvp_fun_tchk_recrem::effective_recovery() const
 {
+      if (exact) return exact_clock_ + (negative_recovery ? -recovery_limit_ : recovery_limit_)
+                        - exact_control_;
       if (negative_recovery)
             return clock_shift_ ? clock_shift_ - recovery_limit_ : 0;
       return recovery_limit_ - control_shift_;
@@ -541,6 +570,8 @@ vvp_time64_t vvp_fun_tchk_recrem::effective_recovery() const
 
 vvp_time64_t vvp_fun_tchk_recrem::effective_removal() const
 {
+      if (exact) return exact_control_ + (negative_removal ? -removal_limit_ : removal_limit_)
+                        - exact_clock_;
       if (negative_removal)
             return control_shift_ ? control_shift_ - removal_limit_ : 0;
       return removal_limit_ - clock_shift_;
@@ -550,6 +581,16 @@ void vvp_fun_tchk_recrem::recv_vec4(vvp_net_ptr_t port,
                                        const vvp_vector4_t& value,
                                        vvp_context_t)
 {
+      if (exact) {
+            if (port.port() > 1) return;
+            const unsigned which = port.port();
+            const vvp_bit4_t before = previous_[which];
+            previous_[which] = value.value(0);
+            if (tchk_event_matches(which ? data_edge_ : reference_edge_,
+                                   before, previous_[which]))
+                  schedule_exact_edge(this, which == 0, which ? exact_clock_ : exact_control_);
+            return;
+      }
       assert(port.port() < 4 && value.size() == 1 && vpi_tchk);
       unsigned index = port.port();
       if ((index == 0 && control_shift_) || (index == 1 && clock_shift_)) return;
@@ -641,8 +682,8 @@ void vvp_fun_tchk_recrem::violation(vvp_time64_t now, bool recovery,
                  file_names[vpi_tchk->file_idx_], vpi_tchk->lineno_,
                  vpi_get_str(vpiFullName, scope));
 	// The clock is the data event of a $recrem.
-      report_pin_times(scope, "control", recovery ? now - interval : now, control_shift_,
-		       "clock", recovery ? now : now - interval, clock_shift_,
+      report_pin_times(scope, "control", recovery ? now - interval : now, exact ? exact_control_ : control_shift_,
+		       "clock", recovery ? now : now - interval, exact ? exact_clock_ : clock_shift_,
 		       "recovery", recovery_limit_, negative_recovery,
 		       "removal", removal_limit_, negative_removal);
       notify_timing_violation(vpi_tchk, vpi_tchk->notifier_);
@@ -653,6 +694,13 @@ void vvp_fun_tchk_delay::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t& valu
                                    vvp_context_t context)
 {
       vvp_bit4_t next = value.value(0);
+      if (exact_) {
+            const vvp_bit4_t before = last_raw_;
+            last_raw_ = next;
+            data_delivered_or_queued_ = transport_started_ = true;
+            if (before != next) recv_exact_(before, next);
+            return;
+      }
       if (next != last_raw_) {
             if (data_delivered_or_queued_ || shift) transport_started_ = true;
             last_raw_ = next;
@@ -927,6 +975,16 @@ void vvp_fun_tchk_setuphold::recv_vec4(vvp_net_ptr_t port,
                                        const vvp_vector4_t& value,
                                        vvp_context_t)
 {
+      if (exact) {
+            if (port.port() > 1) return;
+            const unsigned which = port.port();
+            const vvp_bit4_t before = previous_[which];
+            previous_[which] = value.value(0);
+            if (tchk_event_matches(which ? data_edge_ : reference_edge_,
+                                   before, previous_[which]))
+                  schedule_exact_edge(this, which == 0, which ? exact_data_ : exact_clock_);
+            return;
+      }
       assert(port.port() < 4 && value.size() == 1 && vpi_tchk);
       unsigned index = port.port();
       if (index == 0 && reference_shift) return;
@@ -987,12 +1045,12 @@ void vvp_fun_tchk_setuphold::process_events(bool reference_event, bool data_even
       // standalone window; two zero limits therefore never violate.
       if (!setup_limit_ && !hold_limit_) return;
       vvp_time64_t setup, hold;
-      if (reference_shift > data_transport->shift) {
-            const auto relative = reference_shift - data_transport->shift;
+      if (clock_delay_() > data_delay_()) {
+            const auto relative = clock_delay_() - data_delay_();
             setup = negative_setup ? relative - setup_limit_ : relative + setup_limit_;
             hold = hold_limit_ - relative;
       } else {
-            const auto relative = data_transport->shift - reference_shift;
+            const auto relative = data_delay_() - clock_delay_();
             setup = setup_limit_ - relative;
             hold = negative_hold ? relative - hold_limit_ : relative + hold_limit_;
       }
@@ -1030,9 +1088,294 @@ void vvp_fun_tchk_setuphold::violation(vvp_time64_t now, bool setup,
                  vpip_time_to_scaled_real(limit, scope),
                  file_names[vpi_tchk->file_idx_], vpi_tchk->lineno_,
                  vpi_get_str(vpiFullName, scope));
-      report_pin_times(scope, "clock", setup ? now : now - interval, reference_shift,
-		       "data", setup ? now - interval : now, data_transport->shift,
+      report_pin_times(scope, "clock", setup ? now : now - interval, clock_delay_(),
+		       "data", setup ? now - interval : now, data_delay_(),
 		       "setup", setup_limit_, negative_setup,
 		       "hold", hold_limit_, negative_hold);
       notify_timing_violation(vpi_tchk, vpi_tchk->notifier_);
+}
+
+struct tchk_exact_value_s : public vvp_gen_event_s {
+      tchk_exact_value_s(vvp_fun_tchk_delay*s, vvp_bit4_t v, vvp_time64_t d)
+      : stream(s), value(v), due(d) { }
+      void run_run() override { if (stream) stream->deliver_exact(this); }
+
+      vvp_fun_tchk_delay*stream; // nil if canceled
+      const vvp_bit4_t value;
+      const vvp_time64_t due;
+};
+
+struct vvp_fun_tchk_delay::exact_state {
+      tchk_exact_delays delays;
+      vvp_bit4_t delivered = BIT4_X;
+      std::vector<tchk_exact_value_s*> pending; // In the order of time
+};
+
+vvp_fun_tchk_delay::vvp_fun_tchk_delay(vvp_net_t*output)
+: output_(output)
+{
+}
+
+vvp_fun_tchk_delay::~vvp_fun_tchk_delay()
+{
+}
+
+bool vvp_fun_tchk_delay::can_set_exact() const
+{
+	// The value at the start of the simulation can already be delivered,
+	// but nothing may still be on its way.
+      return exact_ ? exact_->pending.empty() : !shift || !data_delivered_or_queued_;
+}
+
+void vvp_fun_tchk_delay::set_exact(const tchk_exact_delays&delays)
+{
+      if (!exact_) {
+            exact_.reset(new exact_state);
+            exact_->delivered = data_delivered_or_queued_ ? last_raw_ : BIT4_X;
+      }
+      exact_->delays = delays;
+      shift = 0;
+}
+
+void vvp_fun_tchk_delay::recv_exact_(vvp_bit4_t before, vvp_bit4_t after)
+{
+      const vvp_time64_t delay = edge(before, after) < 0 ? exact_->delays.fall
+                                                         : exact_->delays.rise;
+      const vvp_time64_t due = schedule_simtime() + delay;
+
+	// With different delays a value can overtake an earlier one, which
+	// then never arrives.
+      auto&pending = exact_->pending;
+      while (!pending.empty() && pending.back()->due >= due) {
+            pending.back()->stream = nullptr;
+            pending.pop_back();
+      }
+      if (after == (pending.empty() ? exact_->delivered : pending.back()->value)) return;
+
+      auto*event = new tchk_exact_value_s(this, after, due);
+      pending.push_back(event);
+      if (delay) {
+            schedule_generic(event, delay, false, true, true);
+      } else {
+            deliver_exact(event);
+            delete event;
+      }
+}
+
+void vvp_fun_tchk_delay::deliver_exact(tchk_exact_value_s*event)
+{
+      auto&pending = exact_->pending;
+      assert(!pending.empty() && pending.front() == event);
+      pending.erase(pending.begin());
+      exact_->delivered = event->value;
+      output_->send_vec4(vvp_vector4_t(1, event->value), 0);
+}
+
+class tchk_exact_solver {
+    public:
+      const char* collect(__vpiScope*scope);
+      const char* solve();
+      void apply();
+
+    private:
+      typedef int64_t offset_t;
+      static const offset_t NONE = INT64_MAX/4;
+
+	// An offset to find, strictly between two bounds.
+      struct range {
+	    offset_t low = -NONE, high = NONE, value = 0;
+	    void limit(tchk_limit before, tchk_limit after)
+	    {
+		  low = std::max(low, after.negative ? offset_t(after.ticks) : -offset_t(after.ticks));
+		  high = std::min(high, before.negative ? -offset_t(before.ticks) : offset_t(before.ticks));
+	    }
+	      // Take the smallest offset inside the window. Nonnegative
+	      // limits need none, even if no tick is inside.
+	    bool choose()
+	    {
+		  value = 0;
+		  if (low < 0 && high > 0) return true;
+		  if (high - low < 2) return low <= 0 && high >= 0;
+		  value = low >= 0 ? low + 1 : high - 1;
+		  return true;
+	    }
+      };
+      struct data_s {
+	    vvp_fun_tchk_delay*stream;
+	    range edge[2]; // rising, falling
+      };
+      struct control_s {
+	    vvp_fun_tchk_delay*stream;
+	    range offset;
+      };
+      struct clock_s {
+	    vvp_fun_tchk_delay*stream = nullptr;
+	    std::vector<vvp_fun_tchk_setuphold*> setuphold;
+	    std::vector<vvp_fun_tchk_recrem*> recrem;
+	    std::map<vpiHandle,data_s> data;
+	    std::map<vpiHandle,control_s> control;
+	    offset_t delay = 0;
+      };
+      static bool usable_(const vvp_fun_tchk_delay*stream, offset_t rise, offset_t fall);
+      static void set_(vvp_fun_tchk_delay*stream, offset_t rise, offset_t fall);
+      template <class T> static void restart_(T*fun, vvp_time64_t reference, vvp_time64_t data);
+
+      std::map<vpiHandle,clock_s> clocks_;
+};
+
+const char* tchk_exact_solver::collect(__vpiScope*scope)
+{
+      std::set<vpiHandle> data_signals, control_signals;
+      for (auto*item : scope->intern) {
+	    if (auto*obj = dynamic_cast<__vpiTchkSetupHold*>(item)) {
+		  auto*fun = obj->exact_function();
+		  if (obj->reference_condition_ || obj->data_condition_ || obj->data_bit_ ||
+		      obj->stamp_ || obj->enable_ || !obj->stamp_constant_ || !obj->enable_constant_)
+			return "a $setuphold check has conditions or a bit select";
+		  if (!fun->reference_edge_ || !fun->data_edge_)
+			return "a $setuphold check does not name both edges";
+		  auto&clock = clocks_[obj->reference_];
+		  clock.stream = fun->clock_stream;
+		  clock.setuphold.push_back(fun);
+		  data_signals.insert(obj->data_);
+		  auto&data = clock.data[obj->data_];
+		  data.stream = fun->data_transport;
+		  data.edge[fun->data_edge_ < 0].limit(fun->requested[0], fun->requested[1]);
+	    } else if (auto*rr = dynamic_cast<__vpiTchkRecRem*>(item)) {
+		  auto*fun = rr->exact_function();
+		  if (rr->reference_condition_ || rr->data_condition_ ||
+		      rr->stamp_ || rr->enable_ || !rr->stamp_constant_ || !rr->enable_constant_)
+			return "a $recrem check has conditions";
+		  if (!fun->reference_edge_ || !fun->data_edge_)
+			return "a $recrem check does not name both edges";
+		  if (fun->clock_shift_ || fun->control_shift_)
+			return "the $recrem check already uses delayed signals";
+		  auto&clock = clocks_[rr->data_];
+		  if (fun->clock_stream) clock.stream = fun->clock_stream;
+		  clock.recrem.push_back(fun);
+		  control_signals.insert(rr->reference_);
+		  auto&control = clock.control[rr->reference_];
+		  control.stream = fun->control_stream;
+		    // -RECOVERY < clock - control < REMOVAL
+		  control.offset.limit(fun->requested[1], fun->requested[0]);
+	    }
+      }
+	// Each signal must have one role, and belong to one clock.
+      std::set<vpiHandle> seen;
+      std::set<vvp_net_t*> nodes;
+      auto once = [&](vpiHandle handle) {
+	    auto*sig = dynamic_cast<__vpiSignal*>(handle);
+	    return seen.insert(handle).second && sig && nodes.insert(sig->node).second;
+      };
+      for (auto&clock : clocks_) {
+	    if (!once(clock.first)) return "a signal has more than one role";
+	    for (auto&item : clock.second.data)
+		  if (!once(item.first)) return "a signal has more than one role";
+	    for (auto&item : clock.second.control)
+		  if (!once(item.first)) return "a signal has more than one role";
+      }
+      return clocks_.empty() ? "there are no checks" : nullptr;
+}
+
+bool tchk_exact_solver::usable_(const vvp_fun_tchk_delay*stream, offset_t rise, offset_t fall)
+{
+	// Without a named delayed signal the cell cannot see the delay.
+      if (!stream || !stream->has_named_terminal) return rise == 0 && fall == 0;
+      return stream->can_set_exact();
+}
+
+const char* tchk_exact_solver::solve()
+{
+      if (schedule_simtime() != 0) return "the simulation has started";
+      for (auto&item : clocks_) {
+	    auto&clock = item.second;
+	    clock.delay = 0;
+	    for (auto&data : clock.data)
+		  for (auto&window : data.second.edge) {
+			if (!window.choose()) return "a window is empty";
+			clock.delay = std::max(clock.delay, -window.value);
+		  }
+	    for (auto&control : clock.control) {
+		  if (!control.second.offset.choose()) return "a window is empty";
+		  clock.delay = std::max(clock.delay, control.second.offset.value);
+	    }
+
+	    if (!usable_(clock.stream, clock.delay, clock.delay))
+		  return "the clock cannot be delayed";
+	    for (auto&data : clock.data)
+		  if (!usable_(data.second.stream, clock.delay + data.second.edge[0].value,
+			       clock.delay + data.second.edge[1].value))
+			return "the data cannot be delayed";
+	    for (auto&control : clock.control) {
+		  const offset_t delay = clock.delay - control.second.offset.value;
+		  if (!usable_(control.second.stream, delay, delay))
+			return "the control cannot be delayed";
+	    }
+      }
+      return nullptr;
+}
+
+void tchk_exact_solver::set_(vvp_fun_tchk_delay*stream, offset_t rise, offset_t fall)
+{
+      if (!stream) return;
+      tchk_exact_delays delays;
+      delays.rise = rise;
+      delays.fall = fall;
+      stream->set_exact(delays);
+}
+
+// Give the edges at the start of the simulation their delays as well.
+template <class T> void tchk_exact_solver::restart_(T*fun, vvp_time64_t reference,
+						    vvp_time64_t data)
+{
+      if (fun->have_reference_) schedule_exact_edge(fun, true, reference);
+      if (fun->have_data_) schedule_exact_edge(fun, false, data);
+      fun->have_reference_ = false;
+      fun->have_data_ = false;
+}
+
+void tchk_exact_solver::apply()
+{
+      for (auto&item : clocks_) {
+	    auto&clock = item.second;
+	    set_(clock.stream, clock.delay, clock.delay);
+	    for (auto&data : clock.data)
+		  set_(data.second.stream, clock.delay + data.second.edge[0].value,
+		       clock.delay + data.second.edge[1].value);
+	    for (auto&control : clock.control)
+		  set_(control.second.stream, clock.delay - control.second.offset.value,
+		       clock.delay - control.second.offset.value);
+
+	    for (auto*fun : clock.setuphold) {
+		  fun->exact = true;
+		  fun->exact_clock_ = clock.delay;
+		  fun->exact_data_ = clock.delay +
+			clock.data[fun->vpi_tchk->data_].edge[fun->data_edge_ < 0].value;
+		  fun->setup_limit_ = fun->requested[0].ticks;
+		  fun->negative_setup = fun->requested[0].negative;
+		  fun->hold_limit_ = fun->requested[1].ticks;
+		  fun->negative_hold = fun->requested[1].negative;
+		  restart_(fun, fun->exact_clock_, fun->exact_data_);
+	    }
+	    for (auto*fun : clock.recrem) {
+		  fun->exact = true;
+		  fun->exact_clock_ = clock.delay;
+		  fun->exact_control_ = clock.delay -
+			clock.control[fun->vpi_tchk->reference_].offset.value;
+		  fun->recovery_limit_ = fun->requested[0].ticks;
+		  fun->negative_recovery = fun->requested[0].negative;
+		  fun->removal_limit_ = fun->requested[1].ticks;
+		  fun->negative_removal = fun->requested[1].negative;
+		  restart_(fun, fun->exact_control_, fun->exact_clock_);
+	    }
+      }
+}
+
+const char* tchk_apply_exact(__vpiScope*scope)
+{
+      tchk_exact_solver solver;
+      if (const char*error = solver.collect(scope)) return error;
+      if (const char*error = solver.solve()) return error;
+      solver.apply();
+      return nullptr;
 }

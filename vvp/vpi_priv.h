@@ -767,6 +767,7 @@ class __vpiTchkRecRem : public __vpiHandle {
       vpiHandle vpi_handle(int code) override;
       void vpi_get_delays(p_vpi_delay delays) override;
       void vpi_put_delays(p_vpi_delay delays) override;
+      vvp_fun_tchk_recrem* exact_function() const { return fun_; }
       vpiHandle reference_, data_, notifier_;
       vpiHandle reference_condition_, data_condition_;
       unsigned reference_condition_mode_, data_condition_mode_;
@@ -795,6 +796,7 @@ class __vpiTchkSetupHold : public __vpiHandle {
       vpiHandle vpi_handle(int code) override;
       void vpi_get_delays(p_vpi_delay delays) override;
       void vpi_put_delays(p_vpi_delay delays) override;
+      vvp_fun_tchk_setuphold* exact_function() const { return fun_; }
       vpiHandle reference_, data_, notifier_;
       vpiHandle data_bit_ = nullptr;
       vpiHandle reference_condition_, data_condition_;
