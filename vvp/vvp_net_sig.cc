@@ -1084,6 +1084,17 @@ vvp_wire_vec4::vvp_wire_vec4(unsigned wid, vvp_bit4_t init)
 vvp_net_fil_t::prop_t vvp_wire_vec4::filter_vec4(const vvp_vector4_t&bit, vvp_vector4_t&rep,
 						 unsigned base, unsigned vwid)
 {
+	// The usual case for a gate level net: a complete scalar that
+	// was never forced. This does the same as the general code.
+      if (vwid == 1 && base == 0 && bit.size() == 1 &&
+	  bits4_.size() == 1 && never_forced()) {
+	    if (bits4_.eeq(bit) && !needs_init_) return STOP;
+	    bits4_ = bit;
+	    needs_init_ = false;
+	    run_vpi_callbacks();
+	    return PROP;
+      }
+
 	// Special case! the input bit is 0 wid. Interpret this as a
 	// vector of BIT4_X to match the width of the bits4_ vector.
 	// FIXME! This is a hack to work around some buggy gate
@@ -1274,6 +1285,18 @@ vvp_net_fil_t::prop_t vvp_wire_vec8::filter_vec4(const vvp_vector4_t&bit,
       assert(0 == base);
       assert(bits8_.size() == vwid);
       assert(bits8_.size() == bit.size());
+
+	// The usual case for a gate level port: a scalar that was never
+	// forced. This does the same as the general code.
+      if (vwid == 1 && never_forced()) {
+	    const vvp_scalar_t val (bit.value(0), 6, 6);
+	    if (bits8_.value(0).eeq(val) && !needs_init_) return STOP;
+	    bits8_.set_bit(0, val);
+	    needs_init_ = false;
+	    run_vpi_callbacks();
+	    return PROP;
+      }
+
 	// QUESTION: Is it really correct to propagate a vec4 if this
 	// is a vec8 node? In fact, it is really possible for a vec4
 	// value to get through to a vec8 filter?
