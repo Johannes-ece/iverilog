@@ -1,0 +1,9 @@
+{
+    "type": "normal",
+    "source": "pathpulse_limits.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-s", "t"],
+    "gold": "pathpulse_limits",
+    "vlog95": {
+        "gold": "pathpulse_limits-vlog95"
+    }
+}

@@ -137,6 +137,39 @@ arguments to control aspects of SDF support.
 
   Print warnings and info messages.
 
+Pulse Limits
+^^^^^^^^^^^^
+
+A pulse on the input of a module path does not come out if it is shorter than
+the reject limit of the path. If it is not, but is shorter than the error limit,
+the output is ``x`` for the length of the pulse. By default both limits are the
+delay of the path, so all pulses shorter than the delay disappear.
+
+These arguments set the limits for paths compiled with ``-gspecify``. They are
+percentages of the path delay, from 0 to 100. A limit that is not given is 100,
+and an error limit below the reject limit is raised to it.
+
+* +pulse_r/<percent>
+
+  Set the reject limit of module paths.
+
+* +pulse_e/<percent>
+
+  Set the error limit of module paths.
+
+* +pulse_int_r/<percent>, +pulse_int_e/<percent>
+
+  Set the limits of SDF INTERCONNECT delays.
+
+For example, ``+pulse_r/0 +pulse_e/100`` shows every pulse that is too short
+as ``x``, to find glitches that the default hides.
+
+The limits of single paths are taken from ``PATHPULSE$`` specparams, and from
+PATHPULSE and PATHPULSEPERCENT entries in an SDF file. SDF limits replace those
+of specparams, and both replace the percentages above. No limit is ever larger
+than the delay. Limits are not supported for paths to vector outputs. The
+``pulsestyle_ondetect`` and ``showcancelled`` declarations are ignored.
+
 Timing Checks
 ^^^^^^^^^^^^^
 

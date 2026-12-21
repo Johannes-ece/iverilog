@@ -146,6 +146,11 @@ static void draw_modpath_record(const char*label, const char*driver,
 		    ivl_path_delay(path, IVL_PE_xz),
 		    ivl_path_delay(path, IVL_PE_zx));
 
+	      /* The pulse limits follow the 12 delays, if there are any. */
+	    uint64_t pulse_reject, pulse_error;
+	    if (ivl_path_pulse_limits(path, &pulse_reject, &pulse_error))
+		  fprintf(vvp_out, ", %"PRIu64",%"PRIu64, pulse_reject, pulse_error);
+
 	    if (con_drivers[idx]) {
 		  fprintf(vvp_out, " ? %s", con_drivers[idx]);
 	    }

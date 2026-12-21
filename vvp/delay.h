@@ -163,6 +163,30 @@ class vvp_fun_delay  : public vvp_net_fun_t, private vvp_gen_event_s {
 class vvp_fun_modpath;
 class vvp_fun_modpath_src;
 class modpath_delay_term;
+
+/*
+ * The pulse limits of a delay. A pulse shorter than the reject limit does
+ * not come out. One that is not, but is shorter than the error limit, comes
+ * out as x. The limits are times, or percentages of the delay, and are
+ * never larger than the delay. By default both are the delay itself.
+ */
+struct vvp_pulse_limits_s {
+      vvp_pulse_limits_s() : kind(DEFAULT), reject(0), error(0) { }
+
+      void set_times(vvp_time64_t r, vvp_time64_t e)
+      { kind = TIMES; reject = r; error = e < r ? r : e; }
+      void set_percent(double r, double e);
+
+	// The limits for a given delay. Return false if both are the delay.
+      bool apply(vvp_time64_t delay, vvp_time64_t&r, vvp_time64_t&e) const;
+
+	// The limits from +pulse_r/N and +pulse_e/N, or for INTERCONNECT
+	// delays from +pulse_int_r/N and +pulse_int_e/N.
+      static const vvp_pulse_limits_s& global(bool interconnect);
+
+      enum { DEFAULT, TIMES, PERCENT } kind;
+      vvp_time64_t reject, error; // Percentages are in 1/1000 percent.
+};
 struct modpath_scalar_event;
 struct modpath_scalar_state;
 struct __vpiModPath;
@@ -182,10 +206,13 @@ class vvp_fun_modpath  : public vvp_net_fun_t, private vvp_gen_event_s {
 
       vpiHandle iterate_driver();
 
+	// Tell the user if these limits cannot be used here.
+      void check_pulse_limits(const vvp_pulse_limits_s&limits) const;
+
     private:
       virtual void run_run() override;
       void scalar_request_(vvp_bit4_t value, vvp_time64_t delay,
-                           vvp_time64_t reject_limit);
+                           vvp_time64_t reject_limit, vvp_time64_t error_limit);
       friend struct modpath_scalar_event;
       friend class modpath_delay_term;
 
@@ -220,6 +247,13 @@ class vvp_fun_modpath_src  : public vvp_net_fun_t {
       void get_delay12(vvp_time64_t out[12]) const;
       void put_delay12(const vvp_time64_t in[12]);
 
+      void set_pulse_limits(const vvp_pulse_limits_s&limits) { pulse_ = limits; }
+      void pulse_limits(vvp_time64_t delay, vvp_time64_t&reject, vvp_time64_t&error) const
+      {
+	    if (!pulse_.apply(delay, reject, error))
+		  vvp_pulse_limits_s::global(false).apply(delay, reject, error);
+      }
+
     private:
 	// Used by vvp_fun_modpath to keep a list of modpath_src objects.
       vvp_fun_modpath_src*next_;
@@ -231,6 +265,7 @@ class vvp_fun_modpath_src  : public vvp_net_fun_t {
 	// Keep the state that changes with every input event together,
 	// ahead of the delays.
       vvp_time64_t delay_[12];
+      vvp_pulse_limits_s pulse_;
 
     private:
       vvp_fun_modpath_src(const vvp_fun_modpath_src&);

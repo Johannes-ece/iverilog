@@ -220,7 +220,6 @@ static void warn_timing_check_logical_not(const char* kind, int line)
 %type <string_val> cell_instance
 %type <string_val> hierarchical_identifier
 %destructor { free($$); } celltype cell_instance hierarchical_identifier IDENTIFIER QSTRING
-%type <string_val> port port_instance
 
 %type <interconnect_port> port_interconnect
 
@@ -474,8 +473,20 @@ deltype_list
   ;
 
 deltype
-  : '(' K_PATHPULSE input_output_path_opt rvalue rvalue_opt ')'
-  | '(' K_PATHPULSEPERCENT input_output_path_opt rvalue rvalue_opt ')'
+  : '(' K_PATHPULSE rvalue rvalue_opt ')'
+      { sdf_path_pulse(NULL, NULL, false, &$3, &$4, @2.first_line); }
+  | '(' K_PATHPULSE path_port path_port rvalue rvalue_opt ')'
+      { sdf_path_pulse(&$3, &$4, false, &$5, &$6, @2.first_line);
+	free($3.name);
+	free($4.name);
+      }
+  | '(' K_PATHPULSEPERCENT rvalue rvalue_opt ')'
+      { sdf_path_pulse(NULL, NULL, true, &$3, &$4, @2.first_line); }
+  | '(' K_PATHPULSEPERCENT path_port path_port rvalue rvalue_opt ')'
+      { sdf_path_pulse(&$3, &$4, true, &$5, &$6, @2.first_line);
+	free($3.name);
+	free($4.name);
+      }
   | '(' K_ABSOLUTE { sdf_increment = false; } del_def_list ')'
   | '(' K_INCREMENT { sdf_increment = true; } del_def_list ')'
   | '(' error ')'
@@ -700,15 +711,6 @@ scalar_constant
   | K_LOGICAL_ZERO { $$ = 0; }
   ;
 
-input_output_path_opt
-  : input_output_path
-  |
-  ;
-
-input_output_path
-  : port_instance port_instance
-  ;
-
 path_port
   : hierarchical_identifier
       { $$ = (struct sdf_path_port){unescape_identifier($1), false, 0, vpiNoEdge}; }
@@ -725,16 +727,6 @@ port_spec
   : path_port { $$ = $1; }
   | '(' {start_edge_id(0);} edge_identifier {stop_edge_id();} path_port ')'
       { $$ = $5; $$.edge = $3; }
-  ;
-
-port_instance
-  : port { $$ = $1; }
-  ;
-
-port
-  : hierarchical_identifier
-      { $$ = unescape_identifier($1); }
-    /* | hierarchical_identifier '[' INTEGER ']' */
   ;
 
 port_interconnect

@@ -21,6 +21,7 @@
 
 # include  "LineInfo.h"
 # include  "pform_types.h"
+# include  <cstdint>
 # include  <vector>
 # include  <list>
 
@@ -62,9 +63,15 @@ class PSpecPath  : public LineInfo {
 		char polarity, bool full_flag);
       ~PSpecPath() override;
 
-      void elaborate(class Design*des, class NetScope*scope) const;
+      void elaborate(class Design*des, class NetScope*scope,
+		     const class Module*mod) const;
 
       void dump(std::ostream&out, unsigned ind) const;
+
+    private:
+      bool elaborate_pulse_limits_(class Design*des, class NetScope*scope,
+				   const class Module*mod,
+				   uint64_t&reject, uint64_t&error) const;
 
     public:
 	// Condition expression, if present.

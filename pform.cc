@@ -3227,6 +3227,21 @@ void pform_set_specparam(const struct vlltype&loc, perm_string name,
       parm->data_type = data_type;
 }
 
+void pform_set_pathpulse(const struct vlltype&loc, const char*name,
+			 PExpr*reject, PExpr*error)
+{
+      ivl_assert(loc, !pform_cur_module.empty());
+      auto res = pform_cur_module.front()->pathpulses.emplace(name,
+						std::make_pair(reject, error));
+      if (!res.second) {
+	    cerr << loc << ": error: " << name
+		 << " is already defined in this module." << endl;
+	    error_count += 1;
+	    delete reject;
+	    delete error;
+      }
+}
+
 void pform_set_defparam(const pform_name_t&name, PExpr*expr)
 {
       assert(expr);
