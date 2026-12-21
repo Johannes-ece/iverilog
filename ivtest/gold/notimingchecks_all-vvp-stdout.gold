@@ -1,0 +1,2 @@
+setup: ff1=1 ff2=0 reg=1
+width: ff1=1 ff2=1 reg=1

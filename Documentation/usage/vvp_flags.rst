@@ -205,8 +205,8 @@ Timing Checks
 ^^^^^^^^^^^^^
 
 The timing checks of specify blocks (``$setup``, ``$hold``, ``$width`` and so
-on) are active when the design was compiled with ``-gspecify``. This argument
-turns them off for one run without compiling again.
+on) are active when the design was compiled with ``-gspecify``. These arguments
+turn them off for one run without compiling again.
 
 * -notimingchecks
 
@@ -215,6 +215,20 @@ turns them off for one run without compiling again.
   delayed data of ``$setuphold`` and ``$recrem``) keep their delays, and path
   delays are not affected, so the design behaves as it does when no check
   fails.
+
+* +notimingchecks
+
+  Turn all timing checks off, like -notimingchecks.
+
+* +notimingchecks=<pattern>
+
+  Turn the timing checks off in the instances with a matching hierarchical
+  name, and in everything below them. A ``*`` matches any characters,
+  including the dots between names. The argument can be given many times.
+  This is meant for the first flip-flop of a synchronizer, where a violation
+  is expected and should not spread ``x``, while the other checks stay on.
+  For example, ``+notimingchecks=*.u_sync*.ff1``. A pattern that matches no
+  instance with a timing check gives a warning.
 
 Environment Variables
 ---------------------
