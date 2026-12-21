@@ -662,7 +662,7 @@ struct modpath_scalar_event : public vvp_gen_event_s {
       void detach();
 
       vvp_fun_modpath*owner;
-      const vvp_bit4_t target;
+      vvp_bit4_t target;
       const vvp_time64_t due;
       // Links for the owner's pending list (0) and the registry (1).
       modpath_scalar_event*link_prev[2] = {};
@@ -746,7 +746,8 @@ void modpath_scalar_event::run_run()
 }
 
 void vvp_fun_modpath::scalar_request_(vvp_bit4_t value, vvp_time64_t delay,
-                                    vvp_time64_t reject_limit)
+                                    vvp_time64_t reject_limit,
+                                    vvp_time64_t error_limit)
 {
       const vvp_time64_t due = schedule_simtime() + delay;
       cur_vec4_.set_bit(0, value);
@@ -756,7 +757,13 @@ void vvp_fun_modpath::scalar_request_(vvp_bit4_t value, vvp_time64_t delay,
       // survives. Canceled payloads remain scheduler-owned until dispatched.
       while (!scalar_->pending.empty()) {
             modpath_scalar_event*p = scalar_->pending.back();
-            if (due >= p->due && due - p->due >= reject_limit) break;
+            if (due >= p->due && due - p->due >= reject_limit) {
+                  // This edge ends a pulse that is too short to be valid,
+                  // but not short enough to reject. It is x from its start.
+                  if (due - p->due < error_limit && p->target != value)
+                        p->target = BIT4_X;
+                  break;
+            }
             p->detach();
       }
 
@@ -800,6 +807,19 @@ vvp_fun_modpath::~vvp_fun_modpath()
       }
 }
 
+/*
+ * Paths to vectors have one event for the whole vector, and do not look at
+ * pulses of its bits.
+ */
+void vvp_fun_modpath::check_pulse_limits(const vvp_pulse_limits_s&limits) const
+{
+      static bool reported = false;
+      if (scalar_ || reported || limits.kind == vvp_pulse_limits_s::DEFAULT) return;
+      reported = true;
+      fprintf(stderr, "vvp: sorry: pulse limits are not supported for module "
+		      "paths to vector outputs; ignored.\n");
+}
+
 void vvp_fun_modpath::add_modpath_src(vvp_fun_modpath_src*that, bool ifnone,
                                       const __vpiModPathTerm*input)
 {
@@ -812,6 +832,91 @@ void vvp_fun_modpath::add_modpath_src(vvp_fun_modpath_src*that, bool ifnone,
 	    that->next_ = src_list_;
 	    src_list_ = that;
       }
+}
+
+void vvp_pulse_limits_s::set_percent(double r, double e)
+{
+      if (!(r >= 0.0)) r = 0.0;
+      if (r > 100.0) r = 100.0;
+      if (!(e >= r)) e = r;
+      if (e > 100.0) e = 100.0;
+      kind = PERCENT;
+      reject = static_cast<vvp_time64_t>(r * 1000.0 + 0.5);
+      error = static_cast<vvp_time64_t>(e * 1000.0 + 0.5);
+}
+
+static vvp_time64_t part_of_delay(vvp_time64_t delay, vvp_time64_t percent1000)
+{
+      return static_cast<vvp_time64_t>((long double)delay * percent1000 / 100000.0L + 0.5L);
+}
+
+bool vvp_pulse_limits_s::apply(vvp_time64_t delay, vvp_time64_t&r, vvp_time64_t&e) const
+{
+      switch (kind) {
+	  case TIMES:
+	    r = std::min(reject, delay);
+	    e = std::min(error, delay);
+	    return true;
+	  case PERCENT:
+	    r = part_of_delay(delay, reject);
+	    e = part_of_delay(delay, error);
+	    return true;
+	  default:
+	    r = delay;
+	    e = delay;
+	    return false;
+      }
+}
+
+/*
+ * Read a percentage from a plusarg such as +pulse_r/30.
+ */
+static bool pulse_plusarg(const char*name, double&value)
+{
+      s_vpi_vlog_info info;
+      if (!vpi_get_vlog_info(&info)) return false;
+      const size_t len = strlen(name);
+      bool found = false;
+      for (int idx = 0 ;  idx < info.argc ;  idx += 1) {
+	    const char*arg = info.argv[idx];
+	    if (strncmp(arg, name, len) != 0 || arg[len] != '/') continue;
+	    char*end;
+	    double tmp = strtod(arg+len+1, &end);
+	    if (end == arg+len+1 || *end || !(tmp >= 0.0 && tmp <= 100.0)) {
+		  fprintf(stderr, "vvp: warning: %s needs a percentage from 0 "
+			  "to 100; ignored.\n", arg);
+		  continue;
+	    }
+	    value = tmp;
+	    found = true;
+      }
+      return found;
+}
+
+static vvp_pulse_limits_s make_global_pulse_limits(const char*r_name, const char*e_name)
+{
+      vvp_pulse_limits_s res;
+      double reject = 100.0, error = 100.0;
+      const bool have_reject = pulse_plusarg(r_name, reject);
+      const bool have_error = pulse_plusarg(e_name, error);
+      if (have_reject || have_error) {
+	      // Each limit is 100% if it is not given.
+	    if (error < reject)
+		  fprintf(stderr, "vvp: warning: %s/%g is smaller than the "
+			  "reject limit; using %g for both.\n",
+			  e_name, error, reject);
+	    res.set_percent(reject, error);
+      }
+      return res;
+}
+
+const vvp_pulse_limits_s& vvp_pulse_limits_s::global(bool interconnect)
+{
+      static const vvp_pulse_limits_s path
+	    = make_global_pulse_limits("+pulse_r", "+pulse_e");
+      static const vvp_pulse_limits_s wire
+	    = make_global_pulse_limits("+pulse_int_r", "+pulse_int_e");
+      return interconnect ? wire : path;
 }
 
 static delay_edge_t delay_edge_index(vvp_bit4_t a, vvp_bit4_t b)
@@ -907,7 +1012,7 @@ void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
 	   uncovered. In that case, just pass the data without delay */
       if (candidate_list.empty()) {
 	    if (scalar_) {
-		  scalar_request_(bit.value(0), 0, 0);
+		  scalar_request_(bit.value(0), 0, 0, 0);
 		  return;
 	    }
 	    cur_vec4_ = bit;
@@ -922,13 +1027,17 @@ void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
 	    const vvp_time64_t now = schedule_simtime();
 	    vvp_time64_t use_delay = ~vvp_time64_t(0);
 	    vvp_time64_t limit = ~vvp_time64_t(0);
+	    vvp_time64_t error = ~vvp_time64_t(0);
 	    for (const auto*src : candidate_list) {
 		  const vvp_time64_t delay = src->delay_[edge];
 		  const vvp_time64_t at = src->wake_time_ + delay;
-		  limit = std::min(limit, delay);
+		  vvp_time64_t src_reject, src_error;
+		  src->pulse_limits(delay, src_reject, src_error);
+		  limit = std::min(limit, src_reject);
+		  error = std::min(error, src_error);
 		  use_delay = std::min(use_delay, at <= now ? 0 : at - now);
 	    }
-	    scalar_request_(bit.value(0), use_delay, limit);
+	    scalar_request_(bit.value(0), use_delay, limit, std::max(limit, error));
 	    return;
       }
 
@@ -1171,6 +1280,19 @@ static void modpath_src_put_delays (vpiHandle ref, p_vpi_delay delays)
 
       vvp_fun_modpath_src *fun = dynamic_cast<vvp_fun_modpath_src*>(src->net->fun);
       assert( fun );
+
+	// The SDF annotator sets just the pulse limits this way.
+      if (delays->pulsere_flag && delays->no_of_delays == 0) {
+	    vvp_pulse_limits_s limits;
+	    if (delays->mtm_flag)
+		  limits.set_percent(delays->da[0].real, delays->da[1].real);
+	    else
+		  limits.set_times(vpip_timestruct_to_time(delays->da+0),
+				   vpip_timestruct_to_time(delays->da+1));
+	    fun->set_pulse_limits(limits);
+	    src->dest->modpath->check_pulse_limits(limits);
+	    return;
+      }
 
       typedef unsigned char map_array_t[12];
 	// Only the first six entries are used for the less than twelve maps.
@@ -1579,10 +1701,20 @@ bool vvp_fun_intermodpath::receive_scalar(vvp_scalar_t drive,
             const vvp_time64_t due = schedule_simtime() + delay;
             cur_vec4_.set_bit(0, drive.value());
 
-            // Reject pulses shorter than the trailing delay, preserving equality.
+            vvp_time64_t reject, error;
+            vvp_pulse_limits_s::global(true).apply(delay, reject, error);
+
+            // By default, reject pulses shorter than the trailing delay,
+            // preserving equality.
             while (!scalar_->pending.empty()) {
                   intermodpath_scalar_event*p = scalar_->pending.back();
-                  if (due >= p->due && due - p->due >= delay) break;
+                  if (due >= p->due && due - p->due >= reject) {
+                        if (due - p->due < error &&
+                            p->target.value() != drive.value())
+                              p->target = vvp_scalar_t(BIT4_X, p->target.strength0(),
+                                                       p->target.strength1());
+                        break;
+                  }
                   p->detach();
             }
             const vvp_scalar_t projected = scalar_->pending.empty()

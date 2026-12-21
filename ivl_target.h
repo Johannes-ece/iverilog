@@ -586,6 +586,11 @@ extern ivl_island_t ivl_branch_island(ivl_branch_t obj);
  *    This returns true if the path is a parallel connection and
  *    false if the path is a full connection.
  *
+ * ivl_path_pulse_limits
+ *    If a PATHPULSE$ specparam sets limits for the path, return 1 and set
+ *    the reject and error limit, in the same units as the path delays.
+ *    Otherwise return 0, and the limits are the path delay itself.
+ *
  * ivl_path_source_posedge
  * ivl_path_source_negedge
  *    These functions return true if the source is edge sensitive.
@@ -600,6 +605,8 @@ extern ivl_signal_t ivl_path_source_bit(ivl_delaypath_t path, int*declared_index
 extern int ivl_path_destination_index(ivl_delaypath_t path, int*declared_index);
 extern ivl_nexus_t ivl_path_source(ivl_delaypath_t obj);
 extern uint64_t ivl_path_delay(ivl_delaypath_t obj, ivl_path_edge_t pt);
+extern int ivl_path_pulse_limits(ivl_delaypath_t obj,
+                                 uint64_t*reject, uint64_t*error);
 extern const char* ivl_path_condition_key(ivl_delaypath_t obj);
 extern const char* ivl_path_condition_text(ivl_delaypath_t obj);
 extern ivl_nexus_t ivl_path_condit(ivl_delaypath_t obj);

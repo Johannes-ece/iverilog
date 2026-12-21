@@ -103,6 +103,12 @@ extern void sdf_cond_iopath_delays(const char*key, bool ifnone, struct sdf_path_
                                    const struct sdf_delval_list_s*values, int line);
 
 
+/* Set the pulse limits of the paths from src to dst, or of all the paths of
+   the cell if there are no ports. The limits are times or percentages. */
+extern void sdf_path_pulse(const struct sdf_path_port*src, const struct sdf_path_port*dst,
+                           bool percent, const struct sdf_delay_s*reject,
+                           const struct sdf_delay_s*error, int line);
+
 extern void sdf_interconnect_delays(struct interconnect_port_s port1,
                                     struct interconnect_port_s port2,
                                     const struct sdf_delval_list_s*delval_list,

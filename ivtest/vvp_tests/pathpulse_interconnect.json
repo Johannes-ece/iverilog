@@ -1,0 +1,7 @@
+{
+    "type": "normal",
+    "source": "pathpulse_interconnect.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-ginterconnect", "-s", "t"],
+    "vvp-args-extended": ["+pulse_int_r/30", "+pulse_int_e/70"],
+    "gold": "pathpulse_interconnect"
+}

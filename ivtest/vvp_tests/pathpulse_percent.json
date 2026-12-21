@@ -1,0 +1,10 @@
+{
+    "type": "normal",
+    "source": "pathpulse_limits.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-s", "t"],
+    "vvp-args-extended": ["+pulse_r/30", "+pulse_e/70"],
+    "gold": "pathpulse_percent",
+    "vlog95": {
+        "gold": "pathpulse_percent-vlog95"
+    }
+}

@@ -2223,10 +2223,13 @@ static struct __vpiModPathSrc*make_modpath_src(struct __vpiModPath*path,
       vvp_fun_modpath*dst = path->modpath;
 
       vvp_time64_t use_delay[12];
-      assert(vals.cnt == 12);
-      for (unsigned idx = 0 ; idx < vals.cnt ;  idx += 1) {
+	/* The 12 delays may be followed by the reject and error limit. */
+      assert(vals.cnt == 12 || vals.cnt == 14);
+      for (unsigned idx = 0 ; idx < 12 ;  idx += 1) {
 	    use_delay[idx] = vals.nvec[idx];
       }
+      vvp_pulse_limits_s pulse;
+      if (vals.cnt == 14) pulse.set_times(vals.nvec[12], vals.nvec[13]);
 
       numbv_clear(&vals);
 
@@ -2264,6 +2267,10 @@ static struct __vpiModPathSrc*make_modpath_src(struct __vpiModPath*path,
 	    }
 	    obj = new vvp_fun_modpath_edge(use_delay, posedge, negedge);
       }
+
+      obj->set_pulse_limits(pulse);
+      dst->check_pulse_limits(pulse);
+      dst->check_pulse_limits(vvp_pulse_limits_s::global(false));
 
       vvp_net_t*net = new vvp_net_t;
       struct __vpiModPathSrc* srcobj = vpip_make_modpath_src(path, net) ;

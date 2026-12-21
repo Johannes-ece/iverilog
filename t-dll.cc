@@ -3082,6 +3082,9 @@ bool dll_target::signal_paths(const NetNet*net)
 		  for (unsigned pe = 0 ;  pe < 12 ;  pe += 1) {
 			obj->path[ptr].delay[pe] = src->get_delay(pe);
 		  }
+		  obj->path[ptr].has_pulse_limits = src->has_pulse_limits();
+		  obj->path[ptr].pulse_reject = src->pulse_reject();
+		  obj->path[ptr].pulse_error = src->pulse_error();
 
 		  ptr += 1;
 	    }

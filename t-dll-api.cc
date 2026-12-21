@@ -1995,6 +1995,16 @@ extern "C" int ivl_path_is_condit(ivl_delaypath_t obj)
       return obj->conditional ? 1 : 0;
 }
 
+extern "C" int ivl_path_pulse_limits(ivl_delaypath_t obj,
+				     uint64_t*reject, uint64_t*error)
+{
+      assert(obj);
+      if (!obj->has_pulse_limits) return 0;
+      *reject = obj->pulse_reject;
+      *error = obj->pulse_error;
+      return 1;
+}
+
 extern "C" int ivl_path_is_parallel(ivl_delaypath_t obj)
 {
       assert(obj);

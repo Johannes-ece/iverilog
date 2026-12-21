@@ -225,6 +225,8 @@ struct ivl_delaypath_s {
       bool posedge;
       bool negedge;
       uint64_t delay[12];
+      bool has_pulse_limits;
+      uint64_t pulse_reject, pulse_error;
 };
 
 struct ivl_event_s {

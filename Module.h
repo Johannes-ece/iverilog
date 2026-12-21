@@ -123,6 +123,10 @@ class Module : public PScopeExtra, public PNamedItem {
 	   are enforced by the parser. */
       std::map<perm_string,param_expr_t*>specparams;
 
+	/* The PATHPULSE$ specparams, by their complete name. The values
+	   are the reject limit and the error limit, which may be nil. */
+      std::map<std::string,std::pair<PExpr*,PExpr*>> pathpulses;
+
 	/* The module also has defparam assignments which don't create
 	   new parameters within the module, but may be used to set
 	   values within this module (when instantiated) or in other

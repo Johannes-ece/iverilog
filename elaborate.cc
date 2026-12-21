@@ -8347,7 +8347,61 @@ static bool constant_packed_bit(Design*des, NetScope*scope, const name_component
       return true;
 }
 
-void PSpecPath::elaborate(Design*des, NetScope*scope) const
+/*
+ * Evaluate a time in a specify block, scaled to the precision of the scope.
+ */
+static bool elab_specify_time(Design*des, NetScope*scope, PExpr*exp,
+			      const LineInfo&loc, const char*what, uint64_t&value)
+{
+      NetExpr*cur = elab_and_eval(des, scope, exp, -1);
+      bool rc = true;
+      value = 0;
+      if (const NetEConst*con = dynamic_cast<NetEConst*>(cur)) {
+	    value = des->scale_to_precision(con->value().as_ulong64(), scope);
+      } else if (const NetECReal*rcon = dynamic_cast<NetECReal*>(cur)) {
+	    value = get_scaled_time_from_real(des, scope, rcon);
+      } else {
+	    cerr << loc.get_fileline() << ": error: " << what
+		 << " must be constant." << endl;
+	    des->errors += 1;
+	    rc = false;
+      }
+      delete cur;
+      return rc;
+}
+
+/*
+ * Find the PATHPULSE$ specparam for a module path. The specific form names
+ * the first input and the first output of the path declaration, and counts
+ * for all the paths it declares. Otherwise use the one for all paths.
+ */
+bool PSpecPath::elaborate_pulse_limits_(Design*des, NetScope*scope,
+					const Module*mod,
+					uint64_t&reject, uint64_t&error) const
+{
+      if (mod->pathpulses.empty() || src.empty() || dst.empty()) return false;
+      std::string name = std::string("PATHPULSE$") + src[0].name.str()
+	    + "$" + dst[0].name.str();
+      auto cur = mod->pathpulses.find(name);
+      if (cur == mod->pathpulses.end()) cur = mod->pathpulses.find("PATHPULSE$");
+      if (cur == mod->pathpulses.end()) return false;
+
+      if (!elab_specify_time(des, scope, cur->second.first, *this,
+			     "PATHPULSE$ reject limit", reject)) return false;
+      error = reject;
+      if (cur->second.second &&
+	  !elab_specify_time(des, scope, cur->second.second, *this,
+			     "PATHPULSE$ error limit", error)) return false;
+      if (error < reject) {
+	    cerr << get_fileline() << ": warning: The error limit of "
+		 << cur->first << " is smaller than its reject limit; "
+		 << "using the reject limit for both." << endl;
+	    error = reject;
+      }
+      return true;
+}
+
+void PSpecPath::elaborate(Design*des, NetScope*scope, const Module*mod) const
 {
       uint64_t delay_value[12];
       unsigned ndelays = 0;
@@ -8401,6 +8455,10 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 	    des->errors += 1;
 	    break;
       }
+
+      uint64_t pulse_reject = 0, pulse_error = 0;
+      const bool pulse_limits = elaborate_pulse_limits_(des, scope, mod,
+							pulse_reject, pulse_error);
 
       NetNet*condit_sig = 0;
       if (conditional && condition) {
@@ -8501,6 +8559,8 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 		  if (edge >= 0) path->set_posedge();
 		  if (edge <= 0) path->set_negedge();
 	    }
+
+	    if (pulse_limits) path->set_pulse_limits(pulse_reject, pulse_error);
 
 	    switch (ndelays) {
 		case 12:
@@ -9593,7 +9653,7 @@ bool Module::elaborate(Design*des, NetScope*scope) const
 	    result_flag &= elaborate_behaviors_(des, scope);
 
 	      // Elaborate the specify paths of the module.
-	    for (const auto sp : specify_paths) sp->elaborate(des, scope);
+	    for (const auto sp : specify_paths) sp->elaborate(des, scope, this);
 
 	      // Elaborate the timing checks of the module.
 	    for (const auto tc : timing_checks) tc->elaborate(des, scope);

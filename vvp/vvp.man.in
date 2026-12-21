@@ -154,6 +154,14 @@ to print information about the annotation.
 This is shorthand for \-sdf\-info \-sdf\-warn.
 
 .TP 8
+.B +pulse_r/\fIN\fR, \fB+pulse_e/\fIN\fR
+Set the reject and error limit of module paths to N percent of the path
+delay. Shorter pulses than the reject limit disappear, and shorter ones
+than the error limit come out as x. The default is 100 for both.
+\fB+pulse_int_r/\fIN\fR and \fB+pulse_int_e/\fIN\fR do the same for SDF
+INTERCONNECT delays.
+
+.TP 8
 .B +notimingchecks\fR[\fB=\fIpattern\fR]
 Turn off all timing checks, or those in the instances whose hierarchical
 name matches the pattern and in everything below them. A * matches any

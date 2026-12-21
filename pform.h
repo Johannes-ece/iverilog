@@ -445,6 +445,10 @@ extern void pform_set_specparam(const struct vlltype&loc,
 				 perm_string name,
 				 vector_type_t*data_type,
 				 PExpr *expr, bool check_decl_order);
+/* The PATHPULSE$ specparams set pulse limits of module paths. The error
+   limit is nil if only one limit was given. */
+extern void pform_set_pathpulse(const struct vlltype&loc, const char*name,
+				PExpr*reject, PExpr*error);
 extern void pform_set_defparam(const pform_name_t&name, PExpr*expr);
 
 extern void pform_make_let(const struct vlltype&loc,

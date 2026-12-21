@@ -492,6 +492,10 @@ partsel_reversed_idx3		vvp_tests/partsel_reversed_idx3.json
 partsel_reversed_idx4		vvp_tests/partsel_reversed_idx4.json
 partsel_reversed_idx5		vvp_tests/partsel_reversed_idx5.json
 partsel_reversed_idx6		vvp_tests/partsel_reversed_idx6.json
+pathpulse_interconnect		vvp_tests/pathpulse_interconnect.json
+pathpulse_limits		vvp_tests/pathpulse_limits.json
+pathpulse_percent		vvp_tests/pathpulse_percent.json
+pathpulse_sdf		vvp_tests/pathpulse_sdf.json
 period_hdl			vvp_tests/period_hdl.json
 period_hdl_conditional_fail	vvp_tests/period_hdl_conditional_fail.json
 period_hdl_hierarchy_fail	vvp_tests/period_hdl_hierarchy_fail.json

@@ -624,6 +624,13 @@ class NetDelaySrc  : public NetObj {
 
       uint64_t get_delay(unsigned pe) const;
 
+	// Limits from a PATHPULSE$ specparam.
+      void set_pulse_limits(uint64_t reject, uint64_t error)
+      { has_pulse_limits_ = true; pulse_reject_ = reject; pulse_error_ = error; }
+      bool has_pulse_limits() const { return has_pulse_limits_; }
+      uint64_t pulse_reject() const { return pulse_reject_; }
+      uint64_t pulse_error() const { return pulse_error_; }
+
       void set_posedge();
       void set_negedge();
       bool is_posedge() const;
@@ -650,6 +657,8 @@ class NetDelaySrc  : public NetObj {
 
     private:
       uint64_t transition_delays_[12];
+      bool has_pulse_limits_ = false;
+      uint64_t pulse_reject_ = 0, pulse_error_ = 0;
       bool condit_flag_;
       bool conditional_;
       bool parallel_;

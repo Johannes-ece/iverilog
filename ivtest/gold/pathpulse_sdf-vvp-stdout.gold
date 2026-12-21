@@ -1,0 +1,11 @@
+SDF ERROR: ivltests/pathpulse_sdf.sdf:4: Unable to match ModPath A -> Q of PATHPULSE in t.u3
+10.00 u1=00 u2=00 u3=00
+12.00 u1=01 u2=xx u3=01
+12.50 u1=00 u2=00 u3=00
+13.00 u1=x0 u2=00 u3=00
+13.50 u1=00 u2=00 u3=00
+0.9:
+22.50 u1=01 u2=11 u3=01
+23.40 u1=00 u2=00 u3=00
+23.50 u1=10 u2=00 u3=00
+24.40 u1=00 u2=00 u3=00

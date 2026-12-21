@@ -711,6 +711,80 @@ void sdf_cond_iopath_delays(const char*key, bool ifnone, struct sdf_path_port sr
             sdf_cond_iopath_delays_cell(key, ifnone, src, dst, delval_list, sdf_lineno);
 }
 
+static void sdf_path_pulse_cell(const struct sdf_path_port*src, const struct sdf_path_port*dst,
+                                bool percent, double reject, double error,
+                                const int sdf_lineno)
+{
+      if (sdf_cur_cell == 0) return;
+
+      const char*what = percent ? "PATHPULSEPERCENT" : "PATHPULSE";
+      s_vpi_time limits[2] = {{0}};
+      if (percent) {
+            limits[0].type = limits[1].type = vpiScaledRealTime;
+            limits[0].real = reject;
+            limits[1].real = error;
+      } else {
+            double scale = sdf_delay_scale(sdf_cur_cell);
+            if (!sdf_effective_delay_ticks(reject * scale, sdf_cur_cell, &limits[0]) ||
+                !sdf_effective_delay_ticks(error * scale, sdf_cur_cell, &limits[1])) {
+                  vpi_printf("SDF WARNING: %s:%d: %s in %s is outside the simulation "
+                             "time range; limits unchanged.\n", sdf_fname, sdf_lineno,
+                             what, vpi_get_str(vpiFullName, sdf_cur_cell));
+                  return;
+            }
+      }
+
+      int match_count = 0;
+      vpiHandle iter = vpi_iterate(vpiModPath, sdf_cur_cell);
+      vpiHandle path;
+      if (iter) while ( (path = vpi_scan(iter)) ) {
+            if (src) {
+                  vpiHandle path_in = vpi_handle(vpiExpr, vpi_handle(vpiModPathIn, path));
+                  vpiHandle path_out = vpi_handle(vpiExpr, vpi_handle(vpiModPathOut, path));
+                  if (!path_terminal_matches(*src, path_in) ||
+                      !path_terminal_matches(*dst, path_out)) continue;
+            }
+              /* With no delays and the pulsere_flag, VVP takes just the
+                 reject and error limits. The mtm_flag tells that these are
+                 percentages of the delays. */
+            s_vpi_delay delays = {0};
+            delays.da = limits;
+            delays.no_of_delays = 0;
+            delays.time_type = percent ? vpiScaledRealTime : vpiSimTime;
+            delays.mtm_flag = percent;
+            delays.pulsere_flag = 1;
+            vpi_put_delays(path, &delays);
+            match_count += 1;
+      }
+
+      if (match_count == 0 && src)
+            vpi_printf("SDF ERROR: %s:%d: Unable to match ModPath %s -> %s of %s in %s\n",
+                       sdf_fname, sdf_lineno, src->name, dst->name, what,
+                       vpi_get_str(vpiFullName, sdf_cur_cell));
+}
+
+void sdf_path_pulse(const struct sdf_path_port*src, const struct sdf_path_port*dst,
+                    bool percent, const struct sdf_delay_s*reject,
+                    const struct sdf_delay_s*error, const int sdf_lineno)
+{
+      if (!reject->defined) return;
+      double error_value = error->defined ? error->value : reject->value;
+      if (reject->value < 0 || error_value < 0 ||
+          (percent && (reject->value > 100 || error_value > 100))) {
+            vpi_printf("SDF ERROR: %s:%d: %s limits must be %s.\n", sdf_fname, sdf_lineno,
+                       percent ? "PATHPULSEPERCENT" : "PATHPULSE",
+                       percent ? "from 0 to 100" : "positive");
+            return;
+      }
+      if (error_value < reject->value) {
+            vpi_printf("SDF WARNING: %s:%d: The error limit is smaller than the reject "
+                       "limit; using the reject limit for both.\n", sdf_fname, sdf_lineno);
+            error_value = reject->value;
+      }
+      for (size_t idx = 0; select_record_target(idx); idx += 1)
+            sdf_path_pulse_cell(src, dst, percent, reject->value, error_value, sdf_lineno);
+}
+
 static void check_command_line_args(void)
 {
       struct t_vpi_vlog_info vlog_info;

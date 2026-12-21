@@ -1017,6 +1017,44 @@ static void emit_path_delay(ivl_scope_t scope, ivl_delaypath_t dpath)
       }
 }
 
+/* Find the port that a path comes from. */
+static ivl_signal_t path_source_port(ivl_scope_t scope, ivl_delaypath_t dpath)
+{
+      int bit;
+      unsigned idx;
+      ivl_signal_t port = ivl_path_source_bit(dpath, &bit);
+      if (!port) port = ivl_path_scalar_source(dpath);
+      if (port) return port;
+      ivl_nexus_t nex = ivl_path_source(dpath);
+      for (idx = 0; idx < ivl_nexus_ptrs(nex); idx += 1) {
+	    ivl_signal_t sig = ivl_nexus_ptr_sig(ivl_nexus_ptr(nex, idx));
+	    if (sig && ivl_signal_port(sig) != IVL_SIP_NONE &&
+	        ivl_signal_scope(sig) == scope) return sig;
+      }
+      return 0;
+}
+
+/* Emit the pulse limits of a path as a PATHPULSE$ specparam for its ports.
+ * Several paths can have the same ports, but there is one specparam. */
+static void emit_pulse_limits(ivl_scope_t scope, ivl_signal_t sig, unsigned path_idx)
+{
+      unsigned idx;
+      uint64_t reject, error;
+      ivl_delaypath_t dpath = ivl_signal_path(sig, path_idx);
+      if (!ivl_path_pulse_limits(dpath, &reject, &error)) return;
+      ivl_signal_t port = path_source_port(scope, dpath);
+      if (!port) return;
+      for (idx = 0; idx < path_idx; idx += 1) {
+	    if (path_source_port(scope, ivl_signal_path(sig, idx)) == port) return;
+      }
+      fprintf(vlog_out, "%*cspecparam PATHPULSE$%s$%s = (", indent, ' ',
+              ivl_signal_basename(port), ivl_signal_basename(sig));
+      emit_scaled_delay(scope, reject);
+      fprintf(vlog_out, ", ");
+      emit_scaled_delay(scope, error);
+      fprintf(vlog_out, ");\n");
+}
+
 static void emit_specify_paths(ivl_scope_t scope, ivl_signal_t sig)
 {
       unsigned idx, count = ivl_signal_npath(sig);
@@ -1026,6 +1064,7 @@ static void emit_specify_paths(ivl_scope_t scope, ivl_signal_t sig)
 	    ivl_nexus_t source = ivl_path_source(dpath);
 	    unsigned posedge = ivl_path_source_posedge(dpath);
 	    unsigned negedge = ivl_path_source_negedge(dpath);
+	    emit_pulse_limits(scope, sig, idx);
 	    fprintf(vlog_out, "%*c", indent, ' ');
 	    if (cond) {
 		  const char*text = ivl_path_condition_text(dpath);

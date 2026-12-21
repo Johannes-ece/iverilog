@@ -1,0 +1,6 @@
+{
+    "type": "normal",
+    "source": "pathpulse_sdf.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-s", "t"],
+    "gold": "pathpulse_sdf"
+}
