@@ -154,6 +154,13 @@ to print information about the annotation.
 This is shorthand for \-sdf\-info \-sdf\-warn.
 
 .TP 8
+.B +notimingchecks\fR[\fB=\fIpattern\fR]
+Turn off all timing checks, or those in the instances whose hierarchical
+name matches the pattern and in everything below them. A * matches any
+characters. A check that is off reports no violation, does not toggle its
+notifier and takes no run time.
+
+.TP 8
 .B -compatible
 This extended argument enables improved compatibility with other
 simulators. At present this only affects the display format for

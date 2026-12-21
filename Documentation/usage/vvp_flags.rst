@@ -137,6 +137,28 @@ arguments to control aspects of SDF support.
 
   Print warnings and info messages.
 
+Timing Checks
+^^^^^^^^^^^^^
+
+These arguments turn timing checks (``$setuphold``, ``$recrem``, ``$width``
+and so on, compiled with ``-gspecify``) off for one run. A check that is off
+reports no violation, does not toggle its notifier and takes no run time.
+Module path delays and the delayed signals of the checks are not affected.
+
+* +notimingchecks
+
+  Turn all timing checks off.
+
+* +notimingchecks=<pattern>
+
+  Turn the timing checks off in the instances with a matching hierarchical
+  name, and in everything below them. A ``*`` matches any characters,
+  including the dots between names. The argument can be given many times.
+  This is meant for the first flip-flop of a synchronizer, where a violation
+  is expected and should not spread ``x``, while the other checks stay on.
+  For example, ``+notimingchecks=*.u_sync*.ff1``. A pattern that matches no
+  instance with a timing check gives a warning.
+
 Environment Variables
 ---------------------
 

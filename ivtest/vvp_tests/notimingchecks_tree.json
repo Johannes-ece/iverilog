@@ -1,0 +1,10 @@
+{
+    "type": "normal",
+    "source": "notimingchecks_instance.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-s", "t"],
+    "vvp-args-extended": ["+notimingchecks=t.u_sync"],
+    "gold": "notimingchecks_tree",
+    "vlog95": {
+        "gold": "notimingchecks_tree-vlog95"
+    }
+}

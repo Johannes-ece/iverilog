@@ -1,0 +1,4 @@
+Timing violation: $setuphold setup at 3.01 (module units), interval=0.01 limit=0.1, work/vlog95.v:68, scope=t.u_reg
+setup: ff1=1 ff2=0 reg=x
+Timing violation: $width at 5.11 (module units), width=0.1 limit=0.2 threshold=0, work/vlog95.v:67, scope=t.u_reg
+width: ff1=1 ff2=1 reg=x

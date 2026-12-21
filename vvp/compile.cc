@@ -1071,6 +1071,88 @@ struct signed_recrem_link {
 };
 static std::vector<signed_recrem_link> signed_recrem_links;
 
+// The +notimingchecks plusarg turns timing checks off, either all of them or,
+// as +notimingchecks=<pattern>, those in the instances that match a
+// hierarchical name and in anything below them. A * in the pattern matches
+// any characters. The checks still exist for VPI and SDF, and named delayed
+// terminals keep the shifts that the declared limits ask for, but the check
+// gets to see no events. So it costs no run time, reports no violation and
+// does not toggle its notifier.
+struct no_timing_check_s {
+      const char*pattern; // nil for all checks
+      bool used;
+};
+
+static std::vector<no_timing_check_s>& no_timing_checks()
+{
+      static std::vector<no_timing_check_s> list;
+      static bool ready = false;
+      if (ready) return list;
+      ready = true;
+      static const char option[] = "+notimingchecks";
+      const size_t len = sizeof option - 1;
+      s_vpi_vlog_info info;
+      if (!vpi_get_vlog_info(&info)) return list;
+      for (int idx = 0; idx < info.argc; idx += 1) {
+	    const char*arg = info.argv[idx];
+	    if (strncmp(arg, option, len) != 0) continue;
+	    if (arg[len] == 0) list.push_back({nullptr, true});
+	    else if (arg[len] == '=') list.push_back({arg + len + 1, false});
+      }
+      return list;
+}
+
+static bool match_instance_pattern(const char*pattern, const char*name)
+{
+      const char*star = nullptr;
+      const char*retry = nullptr;
+      while (*name) {
+	    if (*pattern == '*') {
+		  star = pattern++;
+		  retry = name;
+	    } else if (*pattern == *name) {
+		  pattern += 1;
+		  name += 1;
+	    } else if (star) {
+		  pattern = star + 1;
+		  name = ++retry;
+	    } else {
+		  return false;
+	    }
+      }
+      while (*pattern == '*') pattern += 1;
+      return *pattern == 0;
+}
+
+static bool timing_check_enabled(__vpiScope*check_scope)
+{
+      bool enabled = true;
+      for (auto&item : no_timing_checks()) {
+	    if (!item.pattern) {
+		  enabled = false;
+		  continue;
+	    }
+	    for (__vpiScope*scope = check_scope; scope; scope = scope->scope) {
+		  if (!match_instance_pattern(item.pattern,
+					      scope->vpi_get_str(vpiFullName)))
+			continue;
+		  item.used = true;
+		  enabled = false;
+		  break;
+	    }
+      }
+      return enabled;
+}
+
+// A misspelled pattern would leave checks on without a hint.
+static void report_unused_timing_check_patterns()
+{
+      for (const auto&item : no_timing_checks())
+	    if (!item.used)
+		  fprintf(stderr, "vvp: warning: +notimingchecks=%s matches no "
+			  "instance with a timing check.\n", item.pattern);
+}
+
 static vvp_net_t* timing_delay(const char*source)
 {
       auto&stream = timing_delays[source];
@@ -1132,7 +1214,8 @@ static void link_setuphold_references()
             for (auto*net : group.second) {
                   auto*check = static_cast<vvp_fun_tchk_setuphold*>(net->fun);
                   check->reference_shift = shift;
-                  stream_net->link(vvp_net_ptr_t(net, 3));
+                  if (check->connected)
+                        stream_net->link(vvp_net_ptr_t(net, 3));
             }
       }
 }
@@ -1356,6 +1439,7 @@ void compile_cleanup(void)
       signed_recrem_links.clear();
       setuphold_references.clear();
       timing_delays.clear();
+      report_unused_timing_check_patterns();
       restricted_timing_sources.clear();
       width_sources.clear();
       period_sources.clear();
@@ -2709,7 +2793,8 @@ void compile_tchk_width(unsigned file_idx, unsigned lineno, char* edge_nm,
       fun->vpi_tchk = obj;
       width_sources[reference.text].push_back(net);
       ++restricted_timing_sources[reference.text].total;
-      input_connect(net, 0, strdup(reference.text));
+      const bool enabled = timing_check_enabled(scope);
+      if (enabled) input_connect(net, 0, strdup(reference.text));
       compile_vpi_lookup(&obj->reference_, reference.text);
       if (*notifier) compile_vpi_lookup(&obj->notifier_, notifier);
       else free(notifier);
@@ -2745,7 +2830,8 @@ void compile_tchk_period(unsigned file_idx, unsigned lineno, char* edge_nm,
       fun->vpi_tchk = obj;
       period_sources[reference.text].push_back(net);
       ++restricted_timing_sources[reference.text].total;
-      input_connect(net, 0, strdup(reference.text));
+      const bool enabled = timing_check_enabled(scope);
+      if (enabled) input_connect(net, 0, strdup(reference.text));
       compile_vpi_lookup(&obj->reference_, reference.text);
       if (*notifier) compile_vpi_lookup(&obj->notifier_, notifier);
       else free(notifier);
@@ -2809,12 +2895,13 @@ void compile_tchk_two_event(int kind, unsigned file_idx, unsigned lineno,
       obj->data_condition_mode_ = data_condition_mode;
       fun->vpi_tchk = obj;
       ++restricted_timing_sources[reference.text].total;
-      input_connect(net, 0, strdup(reference.text));
+      const bool enabled = timing_check_enabled(scope);
+      if (enabled) input_connect(net, 0, strdup(reference.text));
       auto&roles = restricted_timing_sources[data.text];
       ++roles.total;
       if (kind == vpiRecovery || kind == vpiRemoval)
             ++roles.standalone_rr_clocks;
-      input_connect(net, 1, strdup(data.text));
+      if (enabled) input_connect(net, 1, strdup(data.text));
       compile_vpi_lookup(&obj->reference_, reference.text);
       resolve_path_terminal(&obj->data_, data);
       if (*notifier) compile_vpi_lookup(&obj->notifier_, notifier);
@@ -2911,9 +2998,10 @@ void compile_tchk_recrem(unsigned file_idx, unsigned lineno,
             signed_recrem_links.push_back({net, reference.text, data.text, true, data_edge == -1});
       }
       ++restricted_timing_sources[reference.text].total;
-      input_connect(net, 0, strdup(reference.text));
+      const bool enabled = timing_check_enabled(scope);
+      if (enabled) input_connect(net, 0, strdup(reference.text));
       ++restricted_timing_sources[data.text].total;
-      input_connect(net, 1, strdup(data.text));
+      if (enabled) input_connect(net, 1, strdup(data.text));
       compile_vpi_lookup(&obj->reference_, reference.text);
       compile_vpi_lookup(&obj->data_, data.text);
       if (*notifier) compile_vpi_lookup(&obj->notifier_, notifier);
@@ -3010,9 +3098,11 @@ void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
             ++restricted_timing_sources[reference.text].total;
       }
       setuphold_references[reference.text].push_back(net);
-      stream_net->link(vvp_net_ptr_t(net, 2));
-      input_connect(net, 0, strdup(reference.text));
-      input_connect(net, 1, strdup(data.text));
+      const bool enabled = timing_check_enabled(scope);
+      fun->connected = enabled;
+      if (enabled) stream_net->link(vvp_net_ptr_t(net, 2));
+      if (enabled) input_connect(net, 0, strdup(reference.text));
+      if (enabled) input_connect(net, 1, strdup(data.text));
       compile_vpi_lookup(&obj->reference_, reference.text);
       compile_vpi_lookup(&obj->data_, data.text);
       if (operand.bit.text) resolve_path_terminal(&obj->data_bit_, operand.bit);

@@ -237,6 +237,7 @@ class vvp_fun_tchk_setuphold : public vvp_net_fun_t {
       bool joint_data_pair(const vvp_fun_tchk_setuphold& peer, bool falling_clock, bool startup) const;
       void approximate_negative_setup();
       vvp_fun_tchk_delay* data_transport = nullptr;
+      bool connected = true; // false if +notimingchecks turned it off
       const char* configure(tchk_limit setup, tchk_limit hold);
       bool negative_hold = false;
       vvp_fun_tchk_setuphold(int reference_edge, int data_edge,
