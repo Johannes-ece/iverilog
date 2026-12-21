@@ -968,17 +968,27 @@ void vvp_udp_fun_core::run_run()
       propagate_vec4(tmp);
 }
 
-void vvp_udp_fun_core::recv_vec4_from_inputs(unsigned port)
+void vvp_udp_fun_core::recv_vec4_from_inputs(unsigned)
+{
+	/* Inputs are handled in dispatch_vec4_from_input_(). */
+      assert(0);
+}
+
+/*
+ * The input values are kept only as bits of the current_ masks, so do
+ * not also store them as vectors in the base class.
+ */
+void vvp_udp_fun_core::dispatch_vec4_from_input_(unsigned port,
+						 const vvp_vector4_t&bit)
 {
 	/* For now, assume udps are 1-bit wide. */
-      unsigned port_width = value(port).size();
-      assert(port_width == 1);
+      assert(port < port_count() && bit.size() == 1);
 
       unsigned long mask = 1UL << port;
 
       udp_levels_table prev = current_;
 
-      switch (value(port).value(0)) {
+      switch (bit.value(0)) {
 
 	  case BIT4_0:
 	    current_.mask0 |= mask;

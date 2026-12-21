@@ -240,6 +240,7 @@ class vvp_udp_fun_core  : public vvp_wide_fun_core, private vvp_gen_event_s {
       void recv_vec4_from_inputs(unsigned) override;
 
     private:
+      void dispatch_vec4_from_input_(unsigned port, const vvp_vector4_t&bit) override;
       void run_run() override;
 
       vvp_udp_s*def_;

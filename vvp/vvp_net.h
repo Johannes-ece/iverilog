@@ -1521,7 +1521,10 @@ class vvp_wide_fun_core : public vvp_net_fun_t {
       virtual void recv_real_from_inputs(unsigned port);
 
       friend class vvp_wide_fun_t;
-      void dispatch_vec4_from_input_(unsigned port, const vvp_vector4_t&bit);
+	// Accept a value that arrived at an input. The default keeps the
+	// value for value() and calls recv_vec4_from_inputs(). A core that
+	// keeps its inputs in its own form can override this.
+      virtual void dispatch_vec4_from_input_(unsigned port, const vvp_vector4_t&bit);
       void dispatch_real_from_input_(unsigned port, double bit);
 
     private:
