@@ -164,10 +164,14 @@ and an error limit below the reject limit is raised to it.
 For example, ``+pulse_r/0 +pulse_e/100`` shows every pulse that is too short
 as ``x``, to find glitches that the default hides.
 
+A pulse exactly as long as the reject limit is ``x``, and one exactly as long as
+the error limit passes.
+
 The limits of single paths are taken from ``PATHPULSE$`` specparams, and from
-PATHPULSE and PATHPULSEPERCENT entries in an SDF file. SDF limits replace those
-of specparams, and both replace the percentages above. No limit is ever larger
-than the delay. Limits are not supported for paths to vector outputs. The
+PATHPULSE and PATHPULSEPERCENT entries in an SDF file. They always apply; other
+simulators may need an option to use the specparams. SDF limits replace those
+of specparams, and both replace the percentages above. INTERCONNECT delays only
+use the percentages. No limit is ever larger than the delay. Limits are not supported for paths to vector outputs. The
 ``pulsestyle_ondetect`` and ``showcancelled`` declarations are ignored.
 
 Timing Checks
