@@ -82,7 +82,8 @@ extern void input_connect(vvp_net_t*fdx, unsigned port, char*label);
  * the vvp_wide_fun_core object passed in.
  */
 extern void wide_inputs_connect(vvp_wide_fun_core*core,
-				unsigned argc, struct symb_s*argv);
+				unsigned argc, struct symb_s*argv,
+				unsigned first_port =0);
 
 extern vvp_net_t* vvp_net_lookup(const char*label);
 extern vpiHandle vvp_lookup_handle(const char*label);
