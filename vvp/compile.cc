@@ -2205,6 +2205,40 @@ struct __vpiModPath* compile_modpath(char*label, unsigned width,
       return modpath;
 }
 
+/*
+ * Connect a path to its source. The paths of a cell often differ only in their
+ * condition, and then share the input of the first path from the same source.
+ */
+static void connect_modpath_src(const vvp_fun_modpath*dst, vvp_net_t*net,
+				vvp_fun_modpath_src*obj, char edge_c,
+				const struct symb_s&src)
+{
+      struct source_s {
+	    std::string text;
+	    unsigned idx;
+	    char edge_c;
+	    const vvp_fun_modpath_src*obj;
+      };
+	// The paths of one destination are always together.
+      static const vvp_fun_modpath*sources_dst = 0;
+      static std::vector<source_s> sources;
+      if (sources_dst != dst) {
+	    sources_dst = dst;
+	    sources.clear();
+      }
+
+      for (const source_s&cur : sources) {
+	    if (cur.edge_c == edge_c && cur.idx == src.idx && cur.text == src.text) {
+		  obj->set_source(cur.obj);
+		  free(src.text);
+		  return;
+	    }
+      }
+
+      sources.push_back({src.text, src.idx, edge_c, obj});
+      input_connect(net, 0, src.text);
+}
+
 static struct __vpiModPathSrc*make_modpath_src(struct __vpiModPath*path,
 					       char edge_c,
 					       const struct symb_s&src,
@@ -2271,7 +2305,7 @@ static struct __vpiModPathSrc*make_modpath_src(struct __vpiModPath*path,
 	/* Save the vpiEdge directory into the input path term. */
       srcobj->ifnone = ifnone;
       srcobj->path_term_in.edge = vpi_edge;
-      input_connect(net, 0, src.text);
+      connect_modpath_src(dst, net, obj, edge_c, src);
       dst->add_modpath_src(obj, ifnone, &srcobj->path_term_in);
 
       return srcobj;

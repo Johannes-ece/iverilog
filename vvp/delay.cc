@@ -945,11 +945,11 @@ void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
 	// Look for these first, to evaluate no other conditions.
       vvp_time64_t latest_time = 0;
       for (const vvp_fun_modpath_src*cur = src_list_ ;  cur ;  cur=cur->next_) {
-	    if (!cur->waiting_for_edge_ && cur->wake_time_ > latest_time)
-		  latest_time = cur->wake_time_;
+	    if (!cur->waiting_for_edge() && cur->wake_time() > latest_time)
+		  latest_time = cur->wake_time();
       }
       for (vvp_fun_modpath_src*cur = src_list_ ;  cur ;  cur=cur->next_) {
-	    if (!cur->waiting_for_edge_ && cur->wake_time_ == latest_time &&
+	    if (!cur->waiting_for_edge() && cur->wake_time() == latest_time &&
 		cur->enabled_())
 		  candidate_list.push_back(cur);
       }
@@ -958,17 +958,17 @@ void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
 
       else for (vvp_fun_modpath_src*cur = src_list_ ;  cur ;  cur=cur->next_) {
 	      /* A zero timestamp can also be a real edge at time zero. */
-	    if (cur->waiting_for_edge_ || !cur->enabled_())
+	    if (cur->waiting_for_edge() || !cur->enabled_())
 		  continue;
 
 	    if (candidate_list.empty()) {
 		  candidate_list.push_back(cur);
-		  candidate_wake_time = cur->wake_time_;
-	    } else if (cur->wake_time_ == candidate_wake_time) {
+		  candidate_wake_time = cur->wake_time();
+	    } else if (cur->wake_time() == candidate_wake_time) {
 		  candidate_list.push_back(cur);
-	    } else if (cur->wake_time_ > candidate_wake_time) {
+	    } else if (cur->wake_time() > candidate_wake_time) {
 		  candidate_list.assign(1, cur);
-		  candidate_wake_time = cur->wake_time_;
+		  candidate_wake_time = cur->wake_time();
 	    } else {
 		  continue; /* Skip this entry. */
 	    }
@@ -993,13 +993,13 @@ void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
             const vvp_time64_t ordinary_time = candidate_wake_time;
 
             for (auto*cur = ifnone_list_; cur; cur = cur->next_) {
-                  if (cur->waiting_for_edge_) continue;
-                  if (cur->wake_time_ == ordinary_time &&
+                  if (cur->waiting_for_edge()) continue;
+                  if (cur->wake_time() == ordinary_time &&
                       ordinary_input(cur->input_->expr)) continue;
-                  if (candidate_list.empty() || cur->wake_time_ > candidate_wake_time) {
+                  if (candidate_list.empty() || cur->wake_time() > candidate_wake_time) {
                         candidate_list.assign(1, cur);
-                        candidate_wake_time = cur->wake_time_;
-                  } else if (cur->wake_time_ == candidate_wake_time) {
+                        candidate_wake_time = cur->wake_time();
+                  } else if (cur->wake_time() == candidate_wake_time) {
                         candidate_list.push_back(cur);
                   }
             }
@@ -1029,7 +1029,7 @@ void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
 	    vvp_time64_t error = ~vvp_time64_t(0);
 	    for (const auto*src : candidate_list) {
 		  const vvp_time64_t delay = src->delay_[edge];
-		  const vvp_time64_t at = src->wake_time_ + delay;
+		  const vvp_time64_t at = src->wake_time() + delay;
 		  vvp_time64_t src_reject, src_error;
 		  src->pulse_limits(delay, src_reject, src_error);
 		  limit = std::min(limit, src_reject);
@@ -1053,7 +1053,7 @@ void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
       const vvp_fun_modpath_src*src = *cur;
 
       for (unsigned idx = 0 ;  idx < 12 ;  idx += 1) {
-	    out_at[idx] = src->wake_time_ + src->delay_[idx];
+	    out_at[idx] = src->wake_time() + src->delay_[idx];
 	    if (out_at[idx] <= now)
 		  out_at[idx] = 0;
 	    else
@@ -1063,7 +1063,7 @@ void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
       for (++ cur ; cur != candidate_list.end() ; ++ cur ) {
 	    src = *cur;
 	    for (unsigned idx = 0 ;  idx < 12 ;  idx += 1) {
-		  vvp_time64_t tmp = src->wake_time_ + src->delay_[idx];
+		  vvp_time64_t tmp = src->wake_time() + src->delay_[idx];
 		  if (tmp <= now)
 			tmp = 0;
 		  else
@@ -1112,6 +1112,7 @@ vvp_fun_modpath_src::vvp_fun_modpath_src(vvp_time64_t const del[12], bool wait_f
 	    delay_[idx] = del[idx];
 
       next_ = 0;
+      source_ = this;
       wake_time_ = 0;
       condition_ = 0;
       condition_flag_ = true;

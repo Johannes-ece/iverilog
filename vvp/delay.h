@@ -250,6 +250,10 @@ class vvp_fun_modpath_src  : public vvp_net_fun_t {
 
       void set_condition(const vvp_path_cond*cond) { condition_ = cond; }
 
+	// Paths with the same source and edge all start at the same time, so
+	// only the first of them is connected to the source.
+      void set_source(const vvp_fun_modpath_src*first) { source_ = first; }
+
       void set_pulse_limits(const vvp_pulse_limits_s&limits) { pulse_ = limits; }
       void pulse_limits(vvp_time64_t delay, vvp_time64_t&reject, vvp_time64_t&error) const
       {
@@ -261,10 +265,14 @@ class vvp_fun_modpath_src  : public vvp_net_fun_t {
 	// Look at the condition of the path.
       bool enabled_() const;
 
+      vvp_time64_t wake_time() const { return source_->wake_time_; }
+      bool waiting_for_edge() const { return source_->waiting_for_edge_; }
+
 	// Used by vvp_fun_modpath to keep a list of modpath_src objects.
       vvp_fun_modpath_src*next_;
       const __vpiModPathTerm*input_;
 
+      const vvp_fun_modpath_src*source_;
       vvp_time64_t wake_time_;
 	// The condition is evaluated here, or it is a net that sets the flag.
       const vvp_path_cond*condition_;
