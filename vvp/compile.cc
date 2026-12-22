@@ -540,8 +540,11 @@ static symbol_table_t sym_vpi = 0;
  *  Add a functor to the symbol table
  */
 
+unsigned long count_functor_symbols = 0;
+
 void define_functor_symbol(const char*label, vvp_net_t*net)
 {
+      count_functor_symbols += 1;
       symbol_value_t val;
       val.net = net;
       sym_set_value(sym_functors, label, val);

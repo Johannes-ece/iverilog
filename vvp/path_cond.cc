@@ -29,8 +29,8 @@
 
 using namespace std;
 
-vector<vvp_path_cond::change_t> vvp_path_cond::changes_;
-vvp_time64_t vvp_path_cond::changes_phase_ = 0;
+vector<vvp_path_cond_inputs::change_t> vvp_path_cond_inputs::changes_;
+vvp_time64_t vvp_path_cond_inputs::changes_phase_ = 0;
 
 static inline vvp_bit4_t input_value(uint64_t inputs, unsigned idx)
 {
@@ -174,13 +174,71 @@ bool path_cond_def_s::settled_gates(uint64_t inputs) const
       return outputs[gates.size()-1] != BIT4_0;
 }
 
-vvp_path_cond::vvp_path_cond(const path_cond_def_s*def)
-: inputs_(0), phase_(0), def_(def), last_change_(NO_CHANGE),
-  late_inputs_(0), constants_(true)
+vvp_path_cond_inputs::vvp_path_cond_inputs(unsigned ninputs)
+: values_(0), phase_(0), last_change_(NO_CHANGE)
 {
-      for (unsigned idx = 0; idx < def->ninputs; idx += 1)
-	    set_input_value(inputs_, idx, BIT4_Z);
+      for (unsigned idx = 0; idx < ninputs; idx += 1)
+	    set_input_value(values_, idx, BIT4_Z);
+}
 
+void vvp_path_cond_inputs::add_change_(const vvp_path_cond*constants,
+				       unsigned input, unsigned old_val)
+{
+      if (changes_phase_ != active_position.phase) {
+	    changes_phase_ = active_position.phase;
+	    changes_.clear();
+      }
+      if (phase_ != active_position.phase) {
+	    phase_ = active_position.phase;
+	    last_change_ = NO_CHANGE;
+      }
+      const change_t change = { constants, last_change_, active_position.started,
+				active_tail(),
+				static_cast<unsigned char>(input),
+				static_cast<unsigned char>(old_val) };
+      last_change_ = changes_.size();
+      changes_.push_back(change);
+}
+
+void vvp_path_cond_inputs::set_input(unsigned idx, vvp_bit4_t val)
+{
+      const vvp_bit4_t old_val = input_value(values_, idx);
+      if (val == old_val) return;
+
+      add_change_(0, idx, old_val);
+      set_input_value(values_, idx, val);
+}
+
+void vvp_path_cond_inputs::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
+				     vvp_context_t)
+{
+      set_input(port.port(), bit.value(0));
+}
+
+void vvp_path_cond_inputs::recv_vec4_pv(vvp_net_ptr_t port, const vvp_vector4_t&bit,
+					unsigned base, unsigned vwid, vvp_context_t)
+{
+      assert(base == 0 && vwid == 1);
+      set_input(port.port(), bit.value(0));
+}
+
+void vvp_path_cond_more::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
+				   vvp_context_t)
+{
+      inputs_->set_input(base_ + port.port(), bit.value(0));
+}
+
+void vvp_path_cond_more::recv_vec4_pv(vvp_net_ptr_t port, const vvp_vector4_t&bit,
+				      unsigned base, unsigned vwid, vvp_context_t)
+{
+      assert(base == 0 && vwid == 1);
+      inputs_->set_input(base_ + port.port(), bit.value(0));
+}
+
+vvp_path_cond::vvp_path_cond(const path_cond_def_s*def, vvp_path_cond_inputs*inputs,
+			     uint32_t late_inputs)
+: inputs_(inputs), def_(def), late_inputs_(late_inputs), constants_(true)
+{
       for (const path_cond_def_s::gate_t&gate : def->gates)
 	    if (gate.has_const) constants_ = false;
       if (!constants_)
@@ -191,66 +249,13 @@ vvp_path_cond::~vvp_path_cond()
 {
 }
 
-void vvp_path_cond::add_change_(unsigned input, unsigned old_val)
-{
-      if (changes_phase_ != active_position.phase) {
-	    changes_phase_ = active_position.phase;
-	    changes_.clear();
-      }
-      if (phase_ != active_position.phase) {
-	    phase_ = active_position.phase;
-	    last_change_ = NO_CHANGE;
-      }
-      const change_t change = { last_change_, active_position.started,
-				active_tail(),
-				static_cast<unsigned char>(input),
-				static_cast<unsigned char>(old_val) };
-      last_change_ = changes_.size();
-      changes_.push_back(change);
-}
-
 /*
  * The constant inputs of the gates arrive like any other constant.
  */
 void vvp_path_cond::run_run()
 {
-      add_change_(ARRIVE_CONSTANTS, 0);
+      inputs_->add_change_(this, 0, 0);
       constants_ = true;
-}
-
-void vvp_path_cond::set_input(unsigned idx, vvp_bit4_t val)
-{
-      const vvp_bit4_t old_val = input_value(inputs_, idx);
-      if (val == old_val) return;
-
-      add_change_(idx, old_val);
-      set_input_value(inputs_, idx, val);
-}
-
-void vvp_path_cond::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
-			      vvp_context_t)
-{
-      set_input(port.port(), bit.value(0));
-}
-
-void vvp_path_cond::recv_vec4_pv(vvp_net_ptr_t port, const vvp_vector4_t&bit,
-				 unsigned base, unsigned vwid, vvp_context_t)
-{
-      assert(base == 0 && vwid == 1);
-      set_input(port.port(), bit.value(0));
-}
-
-void vvp_path_cond_input::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
-				    vvp_context_t)
-{
-      cond_->set_input(base_ + port.port(), bit.value(0));
-}
-
-void vvp_path_cond_input::recv_vec4_pv(vvp_net_ptr_t port, const vvp_vector4_t&bit,
-				       unsigned base, unsigned vwid, vvp_context_t)
-{
-      assert(base == 0 && vwid == 1);
-      cond_->set_input(base_ + port.port(), bit.value(0));
 }
 
 namespace {
@@ -365,18 +370,23 @@ void path_cond_replay::change_constants(unsigned tail)
 
 bool vvp_path_cond::replay_() const
 {
+      typedef vvp_path_cond_inputs inputs_t;
+      const vector<inputs_t::change_t>&changes = inputs_t::changes_;
+
 	// Go back to the start of this phase.
       static vector<unsigned> order;
       static vector<unsigned char> values;
       order.clear();
       values.clear();
-      uint64_t inputs = inputs_;
+      uint64_t inputs = inputs_->values_;
       bool constants = constants_;
-      if (phase_ == active_position.phase) {
-	    for (unsigned cur = last_change_; cur != NO_CHANGE; cur = changes_[cur].prev) {
-		  const change_t&change = changes_[cur];
+      if (inputs_->phase_ == active_position.phase) {
+	    for (unsigned cur = inputs_->last_change_; cur != inputs_t::NO_CHANGE; cur = changes[cur].prev) {
+		  const inputs_t::change_t&change = changes[cur];
+		    // The constants of another condition do not matter here.
+		  if (change.constants && change.constants != this) continue;
 		  order.push_back(cur);
-		  if (change.input == ARRIVE_CONSTANTS) {
+		  if (change.constants) {
 			values.push_back(0);
 			constants = false;
 			continue;
@@ -389,9 +399,9 @@ bool vvp_path_cond::replay_() const
 
       path_cond_replay replay (*def_, inputs, constants, late_inputs_);
       for (size_t idx = order.size(); idx > 0; idx -= 1) {
-	    const change_t&change = changes_[order[idx-1]];
+	    const inputs_t::change_t&change = changes[order[idx-1]];
 	    replay.run_before(change.started);
-	    if (change.input == ARRIVE_CONSTANTS)
+	    if (change.constants)
 		  replay.change_constants(change.tail);
 	    else
 		  replay.change_input(change.input,
@@ -402,6 +412,47 @@ bool vvp_path_cond::replay_() const
       return replay.result() != BIT4_0;
 }
 
+/*
+ * Get the object that keeps the values of these inputs. It can be shared with
+ * the conditions right before this one. If there was any other functor since,
+ * then that may be between them in the fan-out of an input, and the gates of
+ * the conditions would not get a change at the same position.
+ */
+static vvp_path_cond_inputs* get_inputs(unsigned argc, struct symb_s*argv)
+{
+      static map<string,vvp_path_cond_inputs*> shared;
+      static unsigned long count_since = 0;
+
+      if (count_since != count_functor_symbols)
+	    shared.clear();
+	// The label of this condition comes next.
+      count_since = count_functor_symbols + 1;
+
+      string key;
+      for (unsigned idx = 0; idx < argc; idx += 1) {
+	    key += argv[idx].text;
+	    key += ',';
+      }
+
+      vvp_path_cond_inputs*&inputs = shared[key];
+      if (inputs) {
+	    for (unsigned idx = 0; idx < argc; idx += 1)
+		  free(argv[idx].text);
+	    return inputs;
+      }
+
+      inputs = new vvp_path_cond_inputs(argc);
+      vvp_net_t*net = new vvp_net_t;
+      net->fun = inputs;
+      inputs_connect(net, argc < 4 ? argc : 4, argv);
+      for (unsigned base = 4; base < argc; base += 4) {
+	    net = new vvp_net_t;
+	    net->fun = new vvp_path_cond_more(inputs, base);
+	    inputs_connect(net, argc-base < 4 ? argc-base : 4, argv+base);
+      }
+      return inputs;
+}
+
 void compile_path_cond(char*label, char*text, unsigned argc, struct symb_s*argv)
 {
       static map<string,const path_cond_def_s*> defs;
@@ -410,22 +461,14 @@ void compile_path_cond(char*label, char*text, unsigned argc, struct symb_s*argv)
       delete[] text;
       assert(argc == def->ninputs);
 
-      vvp_net_t*net = new vvp_net_t;
-      vvp_path_cond*cond = new vvp_path_cond(def);
-      net->fun = cond;
-      define_functor_symbol(label, net);
-      free(label);
-
       uint32_t late_inputs = 0;
       for (unsigned idx = 0; idx < argc; idx += 1)
 	    if (!vvp_net_lookup(argv[idx].text)) late_inputs |= uint32_t(1) << idx;
-      cond->set_late_inputs(late_inputs);
 
-      inputs_connect(net, argc < 4 ? argc : 4, argv);
-      for (unsigned base = 4; base < argc; base += 4) {
-	    vvp_net_t*more = new vvp_net_t;
-	    more->fun = new vvp_path_cond_input(cond, base);
-	    inputs_connect(more, argc-base < 4 ? argc-base : 4, argv+base);
-      }
+      vvp_net_t*net = new vvp_net_t;
+      net->fun = new vvp_path_cond(def, get_inputs(argc, argv), late_inputs);
       free(argv);
+
+      define_functor_symbol(label, net);
+      free(label);
 }

@@ -72,52 +72,42 @@ struct path_cond_def_s {
       std::vector<unsigned char> table;
 };
 
-class vvp_path_cond : public vvp_net_fun_t, private vvp_gen_event_s {
+class vvp_path_cond;
+
+/*
+ * The values of the inputs. The conditions of a cell often look at the same
+ * inputs, and then share this.
+ */
+class vvp_path_cond_inputs : public vvp_net_fun_t {
 
     public:
-      explicit vvp_path_cond(const path_cond_def_s*def);
-      ~vvp_path_cond() override;
+      explicit vvp_path_cond_inputs(unsigned ninputs);
 
       void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
                      vvp_context_t) override;
       void recv_vec4_pv(vvp_net_ptr_t port, const vvp_vector4_t&bit,
 			unsigned base, unsigned vwid, vvp_context_t) override;
 
-	// A path is enabled unless its condition is 0.
-      bool enabled() const
-      {
-	    if (phase_ == active_position.phase || !constants_)
-		  return replay_();
-	    return def_->settled(inputs_);
-      }
-
       void set_input(unsigned idx, vvp_bit4_t val);
 
-	// If an input goes to more than one gate, the last gate gets it
-	// first. It is the other way round if the input was not known yet
-	// when the gates were made. See vvp_net_t::link().
-      void set_late_inputs(uint32_t mask) { late_inputs_ = mask; }
-
     private:
-	// A change of an input, or the arrival of the constants.
+      friend class vvp_path_cond;
+
+	// A change of an input, or the arrival of the constants of a condition.
       struct change_t {
+	    const vvp_path_cond*constants;
 	    unsigned prev;
 	    unsigned started, tail;
 	    unsigned char input, old_val;
       };
-      enum { ARRIVE_CONSTANTS = 255, NO_CHANGE = ~0U };
+      enum { NO_CHANGE = ~0U };
 
-      void add_change_(unsigned input, unsigned old_val);
-      bool replay_() const;
-      void run_run() override;
+      void add_change_(const vvp_path_cond*constants, unsigned input, unsigned old_val);
 
-      uint64_t inputs_;
+      uint64_t values_;
 	// The phase of the active events of the latest change.
       vvp_time64_t phase_;
-      const path_cond_def_s*def_;
       unsigned last_change_;
-      uint32_t late_inputs_;
-      bool constants_;
 
 	// All changes of the current phase.
       static std::vector<change_t> changes_;
@@ -125,11 +115,11 @@ class vvp_path_cond : public vvp_net_fun_t, private vvp_gen_event_s {
 };
 
 /* Inputs past the fourth need another net. */
-class vvp_path_cond_input : public vvp_net_fun_t {
+class vvp_path_cond_more : public vvp_net_fun_t {
 
     public:
-      vvp_path_cond_input(vvp_path_cond*cond, unsigned base)
-      : cond_(cond), base_(base) { }
+      vvp_path_cond_more(vvp_path_cond_inputs*inputs, unsigned base)
+      : inputs_(inputs), base_(base) { }
 
       void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
                      vvp_context_t) override;
@@ -137,8 +127,40 @@ class vvp_path_cond_input : public vvp_net_fun_t {
 			unsigned base, unsigned vwid, vvp_context_t) override;
 
     private:
-      vvp_path_cond*cond_;
+      vvp_path_cond_inputs*inputs_;
       unsigned base_;
+};
+
+/*
+ * The net of a condition has no inputs or outputs. It is only there to find
+ * the condition by its label.
+ */
+class vvp_path_cond : public vvp_net_fun_t, private vvp_gen_event_s {
+
+    public:
+	// If an input goes to more than one gate, the last gate gets it
+	// first. It is the other way round if the input was not known yet
+	// when the gates were made. See vvp_net_t::link().
+      vvp_path_cond(const path_cond_def_s*def, vvp_path_cond_inputs*inputs,
+		    uint32_t late_inputs);
+      ~vvp_path_cond() override;
+
+	// A path is enabled unless its condition is 0.
+      bool enabled() const
+      {
+	    if (inputs_->phase_ == active_position.phase || !constants_)
+		  return replay_();
+	    return def_->settled(inputs_->values_);
+      }
+
+    private:
+      bool replay_() const;
+      void run_run() override;
+
+      vvp_path_cond_inputs*inputs_;
+      const path_cond_def_s*def_;
+      uint32_t late_inputs_;
+      bool constants_;
 };
 
 #endif /* IVL_path_cond_H */

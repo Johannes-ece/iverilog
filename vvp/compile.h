@@ -92,6 +92,8 @@ extern vpiHandle vvp_lookup_handle(const char*label);
  *  Add a functor to the symbol table
  */
 extern void define_functor_symbol(const char*label, vvp_net_t*ipt);
+// How many times the function above was called.
+extern unsigned long count_functor_symbols;
 
 
 /*
