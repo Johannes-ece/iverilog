@@ -20,6 +20,7 @@
 
 # include  "config.h"
 # include  "delay.h"
+# include  "path_cond.h"
 # include  "tchk.h"
 # include <algorithm>
 # include <map>
@@ -2282,7 +2283,14 @@ void compile_modpath_src(struct __vpiModPath*dst, char edge_c,
       struct __vpiModPathSrc*obj =
 	    make_modpath_src(dst, edge_c, src, vals, false);
       if (key) obj->sdf_condition = key;
-      input_connect(obj->net, 1, condit_src.text);
+	// A .path_cond is always defined before the paths that use it.
+      vvp_net_t*condit = vvp_net_lookup(condit_src.text);
+      if (const vvp_path_cond*fun = condit ? dynamic_cast<vvp_path_cond*>(condit->fun) : 0) {
+	    dynamic_cast<vvp_fun_modpath_src*>(obj->net->fun)->set_condition(fun);
+	    free(condit_src.text);
+      } else {
+	    input_connect(obj->net, 1, condit_src.text);
+      }
       resolve_path_terminal(&obj->path_term_in.expr, path_term_in);
 }
 

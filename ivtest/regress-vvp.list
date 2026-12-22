@@ -541,6 +541,7 @@ partsel_reversed_idx3		vvp_tests/partsel_reversed_idx3.json
 partsel_reversed_idx4		vvp_tests/partsel_reversed_idx4.json
 partsel_reversed_idx5		vvp_tests/partsel_reversed_idx5.json
 partsel_reversed_idx6		vvp_tests/partsel_reversed_idx6.json
+path_cond_source		vvp_tests/path_cond_source.json
 pathpulse_interconnect		vvp_tests/pathpulse_interconnect.json
 pathpulse_limits		vvp_tests/pathpulse_limits.json
 pathpulse_percent		vvp_tests/pathpulse_percent.json

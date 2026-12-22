@@ -187,6 +187,7 @@ struct vvp_pulse_limits_s {
       enum { DEFAULT, TIMES, PERCENT } kind;
       vvp_time64_t reject, error; // Percentages are in 1/1000 percent.
 };
+class vvp_path_cond;
 struct modpath_scalar_event;
 struct modpath_scalar_state;
 struct __vpiModPath;
@@ -247,6 +248,8 @@ class vvp_fun_modpath_src  : public vvp_net_fun_t {
       void get_delay12(vvp_time64_t out[12]) const;
       void put_delay12(const vvp_time64_t in[12]);
 
+      void set_condition(const vvp_path_cond*cond) { condition_ = cond; }
+
       void set_pulse_limits(const vvp_pulse_limits_s&limits) { pulse_ = limits; }
       void pulse_limits(vvp_time64_t delay, vvp_time64_t&reject, vvp_time64_t&error) const
       {
@@ -255,11 +258,16 @@ class vvp_fun_modpath_src  : public vvp_net_fun_t {
       }
 
     private:
+	// Look at the condition of the path.
+      bool enabled_() const;
+
 	// Used by vvp_fun_modpath to keep a list of modpath_src objects.
       vvp_fun_modpath_src*next_;
       const __vpiModPathTerm*input_;
 
       vvp_time64_t wake_time_;
+	// The condition is evaluated here, or it is a net that sets the flag.
+      const vvp_path_cond*condition_;
       bool condition_flag_;
       bool waiting_for_edge_;
 	// Keep the state that changes with every input event together,
