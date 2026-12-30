@@ -1,0 +1,145 @@
+1000 o=1 u4.Y=1 d.i=1 d.u1.A=1
+6000 o=0 u4.Y=0 d.i=0 d.u1.A=0
+11000 o=1 u4.Y=1 d.i=1 d.u1.A=1
+16000 o=0 u4.Y=0 d.i=0 d.u1.A=0
+21000 o=1 u4.Y=1 d.i=1 d.u1.A=1
+26000 o=0 u4.Y=0 d.i=0 d.u1.A=0
+31000 o=1 u4.Y=1 d.i=1 d.u1.A=1
+36000 o=0 u4.Y=0 d.i=0 d.u1.A=0
+41000 o=1 u4.Y=1 d.i=1 d.u1.A=1
+46000 o=0 u4.Y=0 d.i=0 d.u1.A=0
+51000 o=1 u4.Y=1 d.i=1 d.u1.A=1
+56000 o=0 u4.Y=0 d.i=0 d.u1.A=0
+61000 o=1 u4.Y=1 d.i=1 d.u1.A=1
+66000 o=0 u4.Y=0 d.i=0 d.u1.A=0
+71000 o=1 u4.Y=1 d.i=1 d.u1.A=1
+76000 o=0 u4.Y=0 d.i=0 d.u1.A=0
+81000 o=1 u4.Y=1 d.i=1 d.u1.A=1
+86000 o=0 u4.Y=0 d.i=0 d.u1.A=0
+91000 o=1 u4.Y=1 d.i=1 d.u1.A=1
+96000 o=0 u4.Y=0 d.i=0 d.u1.A=0
+101000 o=1 u4.Y=1 d.i=1 d.u1.A=1
+103000 s u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=1 o=1 d.i=1 d.u1.A=1 o2=0 42
+106000 o=0 u4.Y=0 d.i=0 d.u1.A=0
+111000 r u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=0 u4.Y=0 o=0 d.i=0 d.u1.A=0 o2=1 45
+111000 o=1 u4.Y=1 d.i=1 d.u1.A=1
+116000 o=0 u4.Y=0 d.i=0 d.u1.A=0
+120000 r u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=0 u4.Y=0 o=0 d.i=0 d.u1.A=0 o2=1 48
+121000 o=1 u4.Y=1 d.i=1 d.u1.A=1
+123000 r u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=1 o=1 d.i=1 d.u1.A=1 o2=0 50
+126000 o=0 u4.Y=0 d.i=0 d.u1.A=0
+131000 o=1 u4.Y=1 d.i=1 d.u1.A=1
+134000 r u1.Y=0 a=1 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=1 o=1 d.i=1 d.u1.A=1 o2=0 54
+137000 r u1.Y=1 a=1 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=1 o=1 d.i=1 d.u1.A=1 o2=0 62
+138000 o=0 u4.Y=0 d.i=0 d.u1.A=0
+141000 o=1 u4.Y=1 d.i=1 d.u1.A=1
+143000 r u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=1 o=1 d.i=1 d.u1.A=1 o2=0 66
+146000 o=0 u4.Y=0 d.i=0 d.u1.A=0
+148000 r u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=0 o=0 d.i=0 d.u1.A=0 o2=1 68
+148000 o=1 u4.Y=1 d.i=1 d.u1.A=1
+152000 r u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=1 o=1 d.i=1 d.u1.A=1 o2=0 70
+154000 r u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=1 o=1 d.i=1 d.u1.A=1 o2=0 70
+163000 r u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=1 o=1 d.i=1 d.u1.A=1 o2=0 72
+174000 r u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=1 o=1 d.i=1 d.u1.A=1 o2=0 74
+182000 r u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=z o=1 d.i=1 d.u1.A=1 o2=0 78
+186000 r u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=0 u4.Y=z o=1 d.i=1 d.u1.A=1 o2=0 80
+191000 r u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=0 u4.Y=z o=1 d.i=1 d.u1.A=1 o2=0 81
+199000 r u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=0 u4.Y=z o=z d.i=z d.u1.A=z o2=0 82
+199000 o=z u4.Y=z d.i=z d.u1.A=z
+205000 r u1.Y=0 a=1 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=z o=z d.i=z d.u1.A=z o2=x 84
+218000 r u1.Y=1 a=0 u2.A=1 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=z o=z d.i=z d.u1.A=z o2=x 121
+231000 r u1.Y=0 a=1 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=z o=z d.i=z d.u1.A=z o2=x 158
+240000 r u1.Y=1 a=1 u2.A=0 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=z o=z d.i=z d.u1.A=z o2=x 184
+249000 r u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=0 u4.Y=0 o=0 d.i=0 d.u1.A=0 o2=x 185
+249000 o=0 u4.Y=0 d.i=0 d.u1.A=0
+251000 o=1 u4.Y=1 d.i=1 d.u1.A=1
+256000 o=0 u4.Y=0 d.i=0 d.u1.A=0
+261000 r u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=0 u4.Y=0 o=0 d.i=0 d.u1.A=0 o2=1 191
+261000 o=1 u4.Y=1 d.i=1 d.u1.A=1
+266000 o=0 u4.Y=0 d.i=0 d.u1.A=0
+271000 o=1 u4.Y=1 d.i=1 d.u1.A=1
+272000 r u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=1 o=1 d.i=1 d.u1.A=1 o2=0 196
+277000 r u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=1 d.u1.A=1 o2=0 197
+289000 r u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=1 d.u1.A=1 o2=0 199
+300000 r u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=1 d.u1.A=1 o2=0 201
+309000 r u1.Y=1 a=0 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=1 d.u1.A=1 o2=0 203
+316000 r u1.Y=1 a=1 u2.A=1 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=1 o=1 d.i=1 d.u1.A=1 o2=0 223
+321000 r u1.Y=0 a=0 u2.A=1 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=1 d.u1.A=1 o2=0 237
+327000 r u1.Y=1 a=1 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=z o=z d.i=z d.u1.A=z o2=0 254
+327000 o=z u4.Y=z d.i=z d.u1.A=z
+333000 r u1.Y=0 a=0 u2.A=1 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=z o=z d.i=z d.u1.A=z o2=x 272
+335000 r u1.Y=0 a=0 u2.A=1 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=z o=1 d.i=1 d.u1.A=1 o2=x 278
+335000 o=1 u4.Y=z d.i=1 d.u1.A=1
+342000 r u1.Y=0 a=0 u2.A=1 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=z o=1 d.i=1 d.u1.A=1 o2=0 299
+343000 r u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=z o=1 d.i=1 d.u1.A=1 o2=0 302
+348000 r u1.Y=1 a=1 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=z o=1 d.i=1 d.u1.A=1 o2=0 316
+352000 r u1.Y=0 a=0 u2.A=1 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=z o=1 d.i=1 d.u1.A=1 o2=0 327
+353000 r u1.Y=0 a=1 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=z o=1 d.i=1 d.u1.A=1 o2=0 330
+355000 r u1.Y=0 a=1 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=z o=1 d.i=x d.u1.A=x o2=0 336
+358000 r u1.Y=1 a=1 u2.A=1 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 346
+367000 r u1.Y=1 a=1 u2.A=0 u3.A=0 u2.Y=1 b=1 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 372
+369000 r u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 373
+1369000 late u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 573
+1373000 q u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 574
+1376000 q u1.Y=1 a=1 u2.A=1 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 575
+1381000 q u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 576
+1386000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 577
+1389000 q u1.Y=1 a=1 u2.A=1 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 577
+1390000 q u1.Y=1 a=1 u2.A=1 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 577
+1395000 q u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 578
+1403000 q u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 580
+1415000 q u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 582
+1426000 q u1.Y=1 a=1 u2.A=1 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 585
+1430000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 585
+1438000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=x 587
+1444000 q u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 589
+1454000 q u1.Y=1 a=1 u2.A=0 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 591
+1466000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 592
+1475000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=0 592
+1476000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 593
+1481000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 593
+1491000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 593
+1500000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=x 593
+1513000 q u1.Y=0 a=0 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 594
+1515000 q u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 595
+1518000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 596
+1528000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 598
+1530000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 598
+1532000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 598
+1539000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 598
+1547000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=0 598
+1549000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 599
+1558000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=x 599
+1566000 q u1.Y=1 a=1 u2.A=1 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 600
+1573000 q u1.Y=1 a=1 u2.A=1 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 600
+1586000 q u1.Y=1 a=1 u2.A=1 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=0 600
+1593000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 601
+1602000 q u1.Y=0 a=0 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 601
+1605000 q u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=x o2=x 602
+1606000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=x 603
+1611000 q u1.Y=0 a=0 u2.A=0 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 605
+1621000 q u1.Y=1 a=1 u2.A=0 u3.A=0 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 607
+1634000 q u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+1639000 cd u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21639000 z u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21642000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21645000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21648000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21651000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21654000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21657000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21660000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21663000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21666000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21669000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21672000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21675000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21678000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21681000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21684000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21687000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21690000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21693000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21696000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21699000 again u1.Y=1 a=1 u2.A=1 u3.A=1 u2.Y=0 b=0 u4.A=1 u4.Y=1 o=1 d.i=x d.u1.A=1 o2=0 608
+21706000 mon 1 1 1
