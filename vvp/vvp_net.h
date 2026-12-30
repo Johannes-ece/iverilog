@@ -1298,6 +1298,8 @@ class vvp_net_fun_t {
       static std::size_t heap_total() { return heap_.heap_total(); }
 
     protected:
+      friend class vvp_net_t;
+      friend class vvp_net_fil_t;
       static permaheap heap_;
 
     private: // not implemented
@@ -1364,13 +1366,12 @@ class vvp_net_fil_t  : public vvp_vpi_callback {
       virtual void force_fil_real(double val, const vvp_vector2_t&mask) =0;
 
     public: // These objects are only permallocated.
-      static void* operator new(std::size_t size) { return heap_.alloc(size); }
+      static void* operator new(std::size_t size) { return vvp_net_fun_t::heap_.alloc(size); }
       static void operator delete(void*); // not implemented
 
-      static size_t heap_total() { return heap_.heap_total(); }
+      static size_t heap_total() { return 0; }
 
     private:
-      static permaheap heap_;
 
     private: // not implemented
       vvp_net_fil_t(const vvp_net_fil_t&);
@@ -1584,6 +1585,7 @@ inline void vvp_send_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&val, vvp_contex
 	      // The receivers are scattered in memory. Start loading the
 	      // next one while this one handles the value.
 	    vvp_prefetch(next_val.ptr());
+	    vvp_prefetch(reinterpret_cast<const char*>(next_val.ptr()) + 64);
 
 	    if (cur->fun)
 		  cur->fun->recv_vec4(ptr, val, context);

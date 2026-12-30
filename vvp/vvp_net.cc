@@ -50,7 +50,6 @@ using namespace std;
 # define TOP_BIT (1UL << (CPU_WORD_BITS-1))
 
 permaheap vvp_net_fun_t::heap_;
-permaheap vvp_net_fil_t::heap_;
 
 // Allocate around 1Megabyte/chunk.
 // Each net takes a cache line of its own, so that visiting a net loads one
@@ -62,7 +61,9 @@ static vvp_net_t*vvp_net_alloc_table = NULL;
 static vvp_net_t **vvp_net_pool = NULL;
 static unsigned vvp_net_pool_count = 0;
 #endif
+#ifdef CHECK_WITH_VALGRIND
 static size_t vvp_net_alloc_remaining = 0;
+#endif
 // For statistics, count the vvp_nets allocated and the bytes of alloc
 // chunks allocated.
 unsigned long count_vvp_nets = 0;
@@ -73,16 +74,11 @@ void* vvp_net_t::operator new (size_t size)
       assert(size == sizeof(vvp_net_t));
 #ifndef CHECK_WITH_VALGRIND
       static_assert(sizeof(vvp_net_t) <= VVP_NET_STRIDE, "vvp_net_t is too large");
-      static char*net_chunk = 0;
-      if (vvp_net_alloc_remaining == 0) {
-	    net_chunk = static_cast<char*>(permaheap_chunk(VVP_NET_CHUNK*VVP_NET_STRIDE));
-	    vvp_net_alloc_remaining = VVP_NET_CHUNK;
-	    size_vvp_nets += VVP_NET_CHUNK*VVP_NET_STRIDE;
-      }
-      void*net = net_chunk;
-      net_chunk += VVP_NET_STRIDE;
-      vvp_net_alloc_remaining -= 1;
+	// The functor and the filter of the net are allocated next, so they
+	// follow it in memory.
+      void*net = vvp_net_fun_t::heap_.alloc_line(VVP_NET_STRIDE);
       count_vvp_nets += 1;
+      size_vvp_nets += VVP_NET_STRIDE;
       return net;
 #else
       if (vvp_net_alloc_remaining == 0) {
