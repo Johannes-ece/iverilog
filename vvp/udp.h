@@ -198,7 +198,27 @@ class vvp_udp_seq_s : public vvp_udp_s {
 				  const udp_levels_table&prev,
 				  vvp_bit4_t cur_out) override;
 
+	// A device with few inputs keeps the outputs that it has worked
+	// out, so that most changes do not search the tables. The inputs
+	// are given in base 4 (0, 1 or x for each), already with the new
+	// value of the changed port, which had old_value before.
+      enum { MEMO_MAX_PORTS = 6 };
+      vvp_bit4_t next_output(unsigned inputs, unsigned port,
+			     unsigned old_value, vvp_bit4_t cur_out)
+      {
+	    const unsigned out = cur_out == BIT4_0 ? 0 : cur_out == BIT4_1 ? 1 : 2;
+	    const size_t key = ((inputs*port_count() + port)*3 + old_value)*3 + out;
+	    if (key < memo_.size() && memo_[key])
+		  return static_cast<vvp_bit4_t>(memo_[key] - 1);
+	    return next_output_(key, inputs, port, old_value, cur_out);
+      }
+
     private:
+	// The known results, 0 where the tables were not searched yet.
+      std::vector<unsigned char> memo_;
+      vvp_bit4_t next_output_(size_t key, unsigned inputs, unsigned port,
+			      unsigned old_value, vvp_bit4_t cur_out);
+
       vvp_bit4_t test_levels_(const udp_levels_table&cur);
 
 	// Level sensitive rows of the device.
@@ -254,11 +274,16 @@ class vvp_udp_fun_core  : public vvp_wide_fun_core, private vvp_gen_event_s {
 
     private:
       void input_(unsigned port, const vvp_vector4_t&bit);
+      void set_output_(vvp_bit4_t out_bit);
       void dispatch_vec4_from_input_(unsigned port, const vvp_vector4_t&bit) override;
       void run_run() override;
 
       vvp_udp_s*def_;
       vvp_bit4_t cur_out_;
+	// The input values are in inputs_ for a sequential device with few
+	// inputs, and in current_ for all others.
+      vvp_udp_seq_s*memo_def_;
+      unsigned inputs_;
       udp_levels_table current_;
 };
 

@@ -751,6 +751,39 @@ vvp_bit4_t vvp_udp_seq_s::calculate_output(const udp_levels_table&cur,
       return lev;
 }
 
+vvp_bit4_t vvp_udp_seq_s::next_output_(size_t key, unsigned inputs,
+				       unsigned port, unsigned old_value,
+				       vvp_bit4_t cur_out)
+{
+      udp_levels_table cur = { 0, 0, 0 };
+      for (unsigned idx = 0 ;  idx < port_count() ;  idx += 1) {
+	    unsigned long mask = 1UL << idx;
+	    switch ((inputs >> (2*idx)) & 3) {
+		case 0: cur.mask0 |= mask; break;
+		case 1: cur.mask1 |= mask; break;
+		default: cur.maskx |= mask; break;
+	    }
+      }
+
+      udp_levels_table prev = cur;
+      const unsigned long mask = 1UL << port;
+      prev.mask0 &= ~mask;
+      prev.mask1 &= ~mask;
+      prev.maskx &= ~mask;
+      switch (old_value) {
+	  case 0: prev.mask0 |= mask; break;
+	  case 1: prev.mask1 |= mask; break;
+	  default: prev.maskx |= mask; break;
+      }
+
+      vvp_bit4_t out = calculate_output(cur, prev, cur_out);
+
+      if (memo_.empty())
+	    memo_.resize((size_t(1) << (2*port_count())) * port_count() * 9);
+      memo_[key] = out + 1;
+      return out;
+}
+
 /*
  * This function tests the levels of the input with the additional
  * check match for the current output. It uses this to calculate a
@@ -944,6 +977,14 @@ vvp_udp_fun_core::vvp_udp_fun_core(vvp_net_t*net, vvp_udp_s*def)
       current_.mask0 = 0;
       current_.mask1 = 0;
       current_.maskx = ~ ((-1UL) << port_count());
+      memo_def_ = 0;
+      inputs_ = 0;
+      if (def->is_sequential()
+	  && port_count() <= vvp_udp_seq_s::MEMO_MAX_PORTS) {
+	    memo_def_ = static_cast<vvp_udp_seq_s*>(def);
+	    for (unsigned idx = 0 ;  idx < port_count() ;  idx += 1)
+		  inputs_ |= 2U << (2*idx);
+      }
 
         // If the initial value is 0 or 1, schedule the initial assignment
         // normally, so that any sensitive always processes can be started
@@ -974,14 +1015,37 @@ void vvp_udp_fun_core::recv_vec4_from_inputs(unsigned)
       assert(0);
 }
 
+inline void vvp_udp_fun_core::set_output_(vvp_bit4_t out_bit)
+{
+      if (out_bit == cur_out_)
+	    return;
+
+      cur_out_ = out_bit;
+      schedule_functor(this);
+}
+
 /*
- * The input values are kept only as bits of the current_ masks, so do
- * not also store them as vectors in the base class.
+ * The input values are kept only as bits of inputs_ or of the current_
+ * masks, so do not also store them as vectors in the base class.
  */
 inline void vvp_udp_fun_core::input_(unsigned port, const vvp_vector4_t&bit)
 {
 	/* For now, assume udps are 1-bit wide. */
       assert(bit.size() == 1);
+
+      if (memo_def_) {
+	    vvp_bit4_t val = bit.value(0);
+	    const unsigned value = val == BIT4_0 ? 0 : val == BIT4_1 ? 1 : 2;
+	    const unsigned shift = 2*port;
+	    const unsigned old_value = (inputs_ >> shift) & 3;
+	      // Without a change the output of a sequential device stays.
+	    if (value == old_value)
+		  return;
+	    inputs_ ^= (old_value ^ value) << shift;
+	    set_output_(memo_def_->next_output(inputs_, port, old_value,
+					       cur_out_));
+	    return;
+      }
 
       unsigned long mask = 1UL << port;
 
@@ -1006,14 +1070,9 @@ inline void vvp_udp_fun_core::input_(unsigned port, const vvp_vector4_t&bit)
 	    break;
       }
 
-      vvp_bit4_t out_bit = def_->calculate_output(current_, prev, cur_out_);
-
-      if (out_bit == cur_out_)
-	    return;
-
-      cur_out_ = out_bit;
-      schedule_functor(this);
+      set_output_(def_->calculate_output(current_, prev, cur_out_));
 }
+
 
 void vvp_udp_fun_core::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
 				 vvp_context_t)
