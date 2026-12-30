@@ -9170,10 +9170,21 @@ bool of_STORE_STRA(vthread_t thr, vvp_code_t cp)
  * not consistent with the %store/vec4/<etc> instructions which have
  * no <wid>.
  */
+/*
+ * Get the signal value that goes with a filter. Nearly all are static 4-state
+ * vectors, so look for these first. The general cast is slow.
+ */
+static inline vvp_signal_value* signal_value_of(vvp_net_fil_t*fil)
+{
+      if (typeid(*fil) == typeid(vvp_wire_vec4))
+	    return static_cast<vvp_wire_vec4*>(fil);
+      return dynamic_cast<vvp_signal_value*>(fil);
+}
+
 bool of_STORE_VEC4(vthread_t thr, vvp_code_t cp)
 {
       vvp_net_ptr_t ptr(cp->net, 0);
-      const vvp_signal_value*sig = dynamic_cast<vvp_signal_value*> (cp->net->fil);
+      const vvp_signal_value*sig = signal_value_of(cp->net->fil);
       unsigned off_index = cp->bit_idx[0];
       unsigned int wid = cp->bit_idx[1];
 
