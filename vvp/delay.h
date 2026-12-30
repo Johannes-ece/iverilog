@@ -306,9 +306,34 @@ class vvp_fun_modpath_edge  : public vvp_fun_modpath_src {
 * Upon a (INTERCONNECT ...) statement an intermodpath will be inserted
 * between port1 and port2 and its delay can be annotated
 */
-struct intermodpath_scalar_event;
-struct intermodpath_scalar_state;
 struct intermodpath_word_events;
+
+class vvp_fun_intermodpath;
+
+// A pending edge of a scalar INTERCONNECT delay.
+struct intermodpath_scalar_event : public event_s {
+      intermodpath_scalar_event() = default;
+      ~intermodpath_scalar_event() override;
+      void run_run() override;
+      void dispose() override;
+      void single_step_display() override;
+      void detach();
+
+      vvp_fun_intermodpath*owner = nullptr;
+      vvp_time64_t due = 0;
+      intermodpath_scalar_event*next_bit = nullptr;
+      // Links for the owner's pending list.
+      intermodpath_scalar_event*link_prev = nullptr;
+      intermodpath_scalar_event*link_next = nullptr;
+      vvp_scalar_t target;
+      // The event is in the scheduler's queue, or is being run.
+      bool busy = false;
+      // This is the event that is part of its functor.
+      bool embedded = false;
+
+      static void* operator new(size_t size);
+      static void operator delete(void*ptr);
+};
 
 class vvp_fun_intermodpath  : public vvp_net_fun_t, private vvp_gen_event_s {
 
@@ -338,17 +363,33 @@ class vvp_fun_intermodpath  : public vvp_net_fun_t, private vvp_gen_event_s {
 
     private:
       void run_run() override;
+      intermodpath_scalar_event* new_event_(vvp_scalar_t drive, vvp_time64_t due);
+      void pending_push_(intermodpath_scalar_event*item);
+      void pending_erase_(intermodpath_scalar_event*item);
       friend struct intermodpath_scalar_event;
 
     private:
+	// What every input change and every delivery use is first, to take
+	// as few cache lines as possible.
       vvp_net_t*net_;
 
-      vvp_vector4_t cur_vec4_;
-      intermodpath_scalar_state*scalar_;
+	// A scalar connection keeps the requested value, the value that was
+	// delivered and the edges that are still pending. Wider connections
+	// use cur_vec4_ only.
+      bool scalar_;
       bool width_known_;
       bool filtered_ = false;
+      vvp_bit4_t bit_;
+      vvp_scalar_t delivered_;
+      intermodpath_scalar_event*pending_head_ = nullptr;
+      intermodpath_scalar_event*pending_tail_ = nullptr;
 
       vvp_time64_t delay_[12] = {};
+	// Most of the time there is only one edge pending, so this one needs
+	// no allocation.
+      intermodpath_scalar_event event_;
+
+      vvp_vector4_t cur_vec4_;
       // Retain annotation values independently of the effective event delays.
       double delay_real_[12] = {};
 

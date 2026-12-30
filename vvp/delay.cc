@@ -1568,33 +1568,6 @@ struct __vpiModPathSrc* vpip_make_modpath_src(struct __vpiModPath*path,
       return obj;
 }
 
-// Each receiving connection has independent requested, pending and delivered
-// values. A canceled callback must not publish a later request's value.
-struct intermodpath_scalar_state {
-      vvp_scalar_t delivered;
-      event_ilist<intermodpath_scalar_event> pending;
-      explicit intermodpath_scalar_state(vvp_scalar_t initial = vvp_scalar_t(BIT4_X, 6, 6))
-      : delivered(initial) { }
-};
-
-struct intermodpath_scalar_event : public vvp_gen_event_s {
-      intermodpath_scalar_event(vvp_fun_intermodpath*, vvp_scalar_t, vvp_time64_t);
-      ~intermodpath_scalar_event() override;
-      void run_run() override;
-      void detach();
-
-      vvp_fun_intermodpath*owner;
-      vvp_scalar_t target;
-      const vvp_time64_t due;
-      intermodpath_scalar_event*next_bit = nullptr;
-      // Links for the owner's pending list.
-      intermodpath_scalar_event*link_prev = nullptr;
-      intermodpath_scalar_event*link_next = nullptr;
-
-      static void* operator new(size_t size);
-      static void operator delete(void*ptr);
-};
-
 // The scheduler does not run the events that are left after $finish. These are
 // not deleted, but their memory belongs to the pool.
 static const size_t INTERMODPATH_CHUNK_COUNT = 131072 / sizeof(intermodpath_scalar_event);
@@ -1611,18 +1584,45 @@ inline void intermodpath_scalar_event::operator delete(void*ptr)
       intermodpath_event_heap.free_slab(ptr);
 }
 
-intermodpath_scalar_event::intermodpath_scalar_event(vvp_fun_intermodpath*o,
-                                                   vvp_scalar_t v,
-                                                   vvp_time64_t when)
-: owner(o), target(v), due(when)
+// A functor's pending edges are a list in the order of their times.
+inline void vvp_fun_intermodpath::pending_push_(intermodpath_scalar_event*item)
 {
-      owner->scalar_->pending.push_back(this);
+      item->link_prev = pending_tail_;
+      item->link_next = nullptr;
+      if (pending_tail_) pending_tail_->link_next = item;
+      else pending_head_ = item;
+      pending_tail_ = item;
+}
+
+inline void vvp_fun_intermodpath::pending_erase_(intermodpath_scalar_event*item)
+{
+      if (item->link_prev) item->link_prev->link_next = item->link_next;
+      else pending_head_ = item->link_next;
+      if (item->link_next) item->link_next->link_prev = item->link_prev;
+      else pending_tail_ = item->link_prev;
+      item->link_prev = item->link_next = nullptr;
+}
+
+inline intermodpath_scalar_event* vvp_fun_intermodpath::new_event_(vvp_scalar_t drive,
+                                                                  vvp_time64_t due)
+{
+	// A canceled edge stays in the queue until its time, so the embedded
+	// event may still be in use.
+      intermodpath_scalar_event*event = &event_;
+      if (event->busy) event = new intermodpath_scalar_event;
+      event->busy = true;
+      event->owner = this;
+      event->target = drive;
+      event->due = due;
+      event->next_bit = nullptr;
+      pending_push_(event);
+      return event;
 }
 
 void intermodpath_scalar_event::detach()
 {
       if (!owner) return;
-      owner->scalar_->pending.erase(this);
+      owner->pending_erase_(this);
       owner = 0;
 }
 
@@ -1631,27 +1631,39 @@ intermodpath_scalar_event::~intermodpath_scalar_event()
       detach();
 }
 
+void intermodpath_scalar_event::dispose()
+{
+      if (embedded) busy = false;
+      else delete this;
+}
+
+void intermodpath_scalar_event::single_step_display()
+{
+      cerr << "vvp_gen_event_s: Step into event " << typeid(*this).name() << endl;
+}
+
 void intermodpath_scalar_event::run_run()
 {
+      count_gen_events += 1;
       // Publish one word after applying the surviving bits of this input update.
       auto*last = this;
       for (auto*bit = next_bit; bit; bit = bit->next_bit) {
             if (bit->owner) last = bit;
       }
       for (auto*bit = this; bit;) {
-            auto*next = bit->next_bit;
+            auto*following = bit->next_bit;
             if (auto*o = bit->owner) {
                   assert(schedule_simtime() == bit->due);
                   bit->detach();
                   const bool same = o->filtered_ && bit->target.value()
-                        == o->scalar_->delivered.value();
-                  o->scalar_->delivered = bit->target;
+                        == o->delivered_.value();
+                  o->delivered_ = bit->target;
                   if (!same) o->deliver_scalar(bit->target, bit == last);
             }
-            if (bit != this) delete bit;
-            bit = next;
+            if (bit != this) bit->dispose();
+            bit = following;
       }
-      // The scheduler deletes the head.
+      // The scheduler disposes of the head.
 }
 
 // Local to one received word. Independent input updates retain their event order.
@@ -1675,45 +1687,50 @@ bool vvp_fun_intermodpath::receive_scalar(vvp_scalar_t drive,
                                          const vvp_fun_intermodpath&timing,
                                          intermodpath_word_events*word)
 {
-      const vvp_bit4_t prev = cur_vec4_.value(0);
+      const vvp_bit4_t prev = bit_;
       if (drive.value() != prev) {
             const vvp_time64_t delay = delay_from_edge(prev, drive.value(), timing.delay_);
             const vvp_time64_t due = schedule_simtime() + delay;
-            cur_vec4_.set_bit(0, drive.value());
+            bit_ = drive.value();
 
-            vvp_time64_t reject, error;
-            vvp_pulse_limits_s::global(true).apply(delay, reject, error);
+            const vvp_pulse_limits_s&limits = vvp_pulse_limits_s::global(true);
 
             // By default, reject pulses shorter than the trailing delay,
             // preserving equality.
-            while (!scalar_->pending.empty()) {
-                  intermodpath_scalar_event*p = scalar_->pending.back();
-                  if (due >= p->due && due - p->due >= reject) {
-                        if (due - p->due < error &&
-                            p->target.value() != drive.value())
-                              p->target = vvp_scalar_t(BIT4_X, p->target.strength0(),
-                                                       p->target.strength1());
-                        break;
+            if (pending_tail_) {
+                  vvp_time64_t reject, error;
+                  limits.apply(delay, reject, error);
+                  while (pending_tail_) {
+                        intermodpath_scalar_event*p = pending_tail_;
+                        if (due >= p->due && due - p->due >= reject) {
+                              if (due - p->due < error &&
+                                  p->target.value() != drive.value())
+                                    p->target = vvp_scalar_t(BIT4_X, p->target.strength0(),
+                                                             p->target.strength1());
+                              break;
+                        }
+                        p->detach();
                   }
-                  p->detach();
             }
-            const vvp_scalar_t projected = scalar_->pending.empty()
-                  ? scalar_->delivered : scalar_->pending.back()->target;
+            const vvp_scalar_t projected = pending_tail_
+                  ? pending_tail_->target : delivered_;
             if (drive.value() != projected.value()) {
-                  auto*event = new intermodpath_scalar_event(this, drive, due);
-                  if (!word || !word->join(event))
-                        schedule_generic(event, delay, false, true, true, net_->out_.ptr());
+                  auto*event = new_event_(drive, due);
+                  if (!word || !word->join(event)) {
+                        event->hint[0] = net_;
+                        event->hint[1] = net_->out_.ptr();
+                        schedule_active_event(event, delay);
+                  }
                   return false;
             }
       }
 
       // A strength-only change cannot advance a pending logic edge.
-      if (!scalar_->pending.empty()) {
-            scalar_->pending.back()->target = drive;
-      } else if (!scalar_->delivered.eeq(drive)) {
-            const bool same = filtered_
-                  && drive.value() == scalar_->delivered.value();
-            scalar_->delivered = drive;
+      if (pending_tail_) {
+            pending_tail_->target = drive;
+      } else if (!delivered_.eeq(drive)) {
+            const bool same = filtered_ && drive.value() == delivered_.value();
+            delivered_ = drive;
             if (!same) deliver_scalar(drive, !word);
             return true;
       }
@@ -1721,24 +1738,27 @@ bool vvp_fun_intermodpath::receive_scalar(vvp_scalar_t drive,
 }
 
 vvp_fun_intermodpath::vvp_fun_intermodpath(vvp_net_t*net, unsigned width)
-: net_(net), cur_vec4_(width, BIT4_X), scalar_(0), width_known_(false)
+: net_(net), scalar_(false), width_known_(false), bit_(BIT4_X),
+  delivered_(BIT4_X, 6, 6), cur_vec4_(width, BIT4_X)
 {
+      event_.embedded = true;
       schedule_init_propagate(net_, cur_vec4_);
 }
 
 // Inserting a bit delay into a live connection leaves its current drive intact.
 vvp_fun_intermodpath::vvp_fun_intermodpath(vvp_net_t*net, vvp_scalar_t initial)
-: net_(net), cur_vec4_(1, initial.value()), scalar_(new intermodpath_scalar_state(initial)),
-  width_known_(true)
+: net_(net), scalar_(true), width_known_(true), bit_(initial.value()),
+  delivered_(initial), cur_vec4_(1, initial.value())
 {
+      event_.embedded = true;
 }
 
 // Mirror an unannotated bit without scheduling a separate word update.
 void vvp_fun_intermodpath::follow_undelayed(vvp_scalar_t drive)
 {
-      assert(scalar_ && scalar_->pending.empty());
-      cur_vec4_.set_bit(0, drive.value());
-      scalar_->delivered = drive;
+      assert(scalar_ && !pending_tail_);
+      bit_ = drive.value();
+      delivered_ = drive;
 }
 
 void vvp_fun_intermodpath::deliver_scalar(vvp_scalar_t drive, bool publish)
@@ -1749,10 +1769,7 @@ void vvp_fun_intermodpath::deliver_scalar(vvp_scalar_t drive, bool publish)
 
 vvp_fun_intermodpath::~vvp_fun_intermodpath()
 {
-      if (scalar_) {
-            while (!scalar_->pending.empty()) scalar_->pending.back()->detach();
-            delete scalar_;
-      }
+      while (pending_tail_) pending_tail_->detach();
 }
 
 bool vvp_fun_intermodpath::output_scalar(vvp_scalar_t&value) const
@@ -1760,7 +1777,7 @@ bool vvp_fun_intermodpath::output_scalar(vvp_scalar_t&value) const
       if (!scalar_) return false;
 
 	// The path sends the logic value with strong strength.
-      value = vvp_scalar_t(scalar_->delivered.value(), 6, 6);
+      value = vvp_scalar_t(delivered_.value(), 6, 6);
       return true;
 }
 
@@ -1804,7 +1821,7 @@ void vvp_fun_intermodpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit
       // before scheduling any events; wider connections keep the legacy path.
       if (!width_known_) {
             width_known_ = true;
-            if (bit.size() == 1) scalar_ = new intermodpath_scalar_state;
+            scalar_ = bit.size() == 1;
       }
       if (scalar_) {
             assert(bit.size() == 1);

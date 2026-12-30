@@ -197,6 +197,33 @@ struct vvp_gen_event_s
 };
 
 /*
+ * The entries of the event queue. An object that has at most one event
+ * pending most of the time can embed one of these and schedule it with
+ * schedule_active_event(), instead of having the scheduler allocate an
+ * entry for a generic event. The scheduler calls dispose() after run_run(),
+ * and does not look at the entry again.
+ */
+struct event_s {
+      event_s() : next(0), hint() { }
+      struct event_s*next;
+	// Addresses that the event will use, for prefetching only. They
+	// are never dereferenced.
+      const void*hint[2];
+      virtual ~event_s() { }
+      virtual void run_run(void) =0;
+      virtual void dispose(void) { delete this; }
+
+	// Write something about the event to stderr
+      virtual void single_step_display(void);
+
+	// Fallback new/delete
+      static void*operator new (std::size_t size) { return ::new char[size]; }
+      static void operator delete(void*ptr)  { ::delete[]( static_cast<char*>(ptr) ); }
+};
+
+extern void schedule_active_event(struct event_s*cur, vvp_time64_t delay);
+
+/*
  * This runs the simulator. It runs until all the functors run out or
  * the simulation is otherwise finished.
  */

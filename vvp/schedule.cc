@@ -52,27 +52,7 @@ unsigned long count_time_events = 0;
  *
  * The event_time_s objects are one per time step. Each time step in
  * turn contains a list of event_s objects that are the actual events.
- *
- * The event_s objects are base classes for the more specific sort of
- * event.
  */
-struct event_s {
-      event_s() : next(0), hint() { }
-      struct event_s*next;
-	// Addresses that the event will use, for prefetching only. They
-	// are never dereferenced.
-      const void*hint[2];
-      virtual ~event_s() { }
-      virtual void run_run(void) =0;
-
-	// Write something about the event to stderr
-      virtual void single_step_display(void);
-
-	// Fallback new/delete
-      static void*operator new (size_t size) { return ::new char[size]; }
-      static void operator delete(void*ptr)  { ::delete[]( static_cast<char*>(ptr) ); }
-};
-
 void event_s::single_step_display(void)
 {
       std::cerr << "event_s: Step into event " << typeid(*this).name() << std::endl;
@@ -1238,6 +1218,11 @@ void schedule_generic(vvp_gen_event_t obj, vvp_time64_t delay,
 }
 
 
+void schedule_active_event(struct event_s*cur, vvp_time64_t delay)
+{
+      schedule_event_(cur, delay, SEQ_ACTIVE);
+}
+
 void schedule_functor(vvp_gen_event_t obj, const void*hint)
 {
       struct generic_event_s*cur = new generic_event_s;
@@ -1313,7 +1298,7 @@ static void run_rosync(struct event_time_s*ctim)
 	    }
 
 	    cur->run_run();
-	    delete cur;
+	    cur->dispose();
       }
       sim_at_rosync = false;
 
@@ -1326,7 +1311,7 @@ static void run_rosync(struct event_time_s*ctim)
 	    }
 
 	    cur->run_run();
-	    delete cur;
+	    cur->dispose();
       }
 
       if (ctim->active || ctim->inactive || ctim->nbassign || ctim->rwsync
@@ -1364,7 +1349,7 @@ void schedule_simulate(void)
 	    }
 	    active_start_event(schedule_init_count);
 	    cur->run_run();
-	    delete cur;
+	    cur->dispose();
       }
 
       sim_started = true;
@@ -1425,7 +1410,7 @@ void schedule_simulate(void)
 			      ctim->start->next = cur->next;
 			}
 			cur->run_run();
-			delete (cur);
+			cur->dispose();
 		  }
 	    }
 
@@ -1511,7 +1496,7 @@ void schedule_simulate(void)
 		  active_start_event(ctim->active_count);
 	    cur->run_run();
 
-	    delete (cur);
+	    cur->dispose();
       }
 
 	// Execute final events.
@@ -1524,7 +1509,7 @@ void schedule_simulate(void)
 		  schedule_final_list->next = cur->next;
 	    }
 	    cur->run_run();
-	    delete cur;
+	    cur->dispose();
       }
 
       signals_revert();
