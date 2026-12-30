@@ -1205,6 +1205,9 @@ class vvp_net_t {
       void unlink(vvp_net_ptr_t port);
 	// The fan-out list is about to change, or has just changed.
       void fanout_changed() { if (fanout_) fanout_ = fanout_never_(); }
+	// The list is another one from now on, and may be copied again.
+	// This is only for use when no value is being sent.
+      void fanout_replaced() { fanout_ = 0; }
 
     public: // Methods to propagate output from this node.
       void send_vec4(const vvp_vector4_t&val, vvp_context_t context);
@@ -1421,6 +1424,7 @@ class vvp_net_fil_t  : public vvp_vpi_callback {
       bool test_force_mask_is_zero() const;
 	// True if no bit of this net was ever forced.
       bool never_forced() const { return force_mask_.size() == 0; }
+      bool has_force_link() const { return force_link_ != 0; }
 
 	// This template method is used by derived classes to process
 	// the val through the force mask. The force value is the

@@ -21,6 +21,7 @@
 # include "tchk.h"
 # include "compile.h"
 # include "schedule.h"
+# include "splice.h"
 # include "vpi_priv.h"
 # include "vvp_net_sig.h"
 # include <algorithm>
@@ -445,6 +446,7 @@ static void select_pulse_source(const std::vector<vvp_net_t*>& checks, vvp_net_t
       if (checks.empty() || bool(old_shift) == bool(new_shift)) return;
       // A qualifier can read a named delayed terminal on this same edge.
       // Deliver through the existing terminal fanout before sampling it.
+      if (vvp_spliced_count) vvp_unsplice(delayed);
       auto*tail = &delayed->out_;
       delayed->fanout_changed();
       if (new_shift)

@@ -1643,8 +1643,10 @@ void intermodpath_scalar_event::run_run()
             if (auto*o = bit->owner) {
                   assert(schedule_simtime() == bit->due);
                   bit->detach();
+                  const bool same = o->filtered_ && bit->target.value()
+                        == o->scalar_->delivered.value();
                   o->scalar_->delivered = bit->target;
-                  o->deliver_scalar(bit->target, bit == last);
+                  if (!same) o->deliver_scalar(bit->target, bit == last);
             }
             if (bit != this) delete bit;
             bit = next;
@@ -1709,8 +1711,10 @@ bool vvp_fun_intermodpath::receive_scalar(vvp_scalar_t drive,
       if (!scalar_->pending.empty()) {
             scalar_->pending.back()->target = drive;
       } else if (!scalar_->delivered.eeq(drive)) {
+            const bool same = filtered_
+                  && drive.value() == scalar_->delivered.value();
             scalar_->delivered = drive;
-            deliver_scalar(drive, !word);
+            if (!same) deliver_scalar(drive, !word);
             return true;
       }
       return false;
@@ -1749,6 +1753,15 @@ vvp_fun_intermodpath::~vvp_fun_intermodpath()
             while (!scalar_->pending.empty()) scalar_->pending.back()->detach();
             delete scalar_;
       }
+}
+
+bool vvp_fun_intermodpath::output_scalar(vvp_scalar_t&value) const
+{
+      if (!scalar_) return false;
+
+	// The path sends the logic value with strong strength.
+      value = vvp_scalar_t(scalar_->delivered.value(), 6, 6);
+      return true;
 }
 
 void vvp_fun_intermodpath::get_delay12(vvp_time64_t val[12]) const

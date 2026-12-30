@@ -19,6 +19,7 @@
 
 # include  "config.h"
 # include  "schedule.h"
+# include  "splice.h"
 # include  "vthread.h"
 # include  "vpi_priv.h"
 # include  "vvp_net_sig.h"
@@ -1405,6 +1406,7 @@ void schedule_simulate(void)
 
 		  if (!schedule_runnable) break;
 		  schedule_time = ctim->time;
+		  if (vvp_splice_countdown) vvp_splice_step();
 		    /* When the design is being traced (we are emitting
 		     * file/line information) also print any time changes. */
 		  if (show_file_line) {

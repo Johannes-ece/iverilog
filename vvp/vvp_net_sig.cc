@@ -20,6 +20,7 @@
 # include  "config.h"
 # include  "vvp_net.h"
 # include  "vvp_net_sig.h"
+# include  "delay.h"
 # include  "statistics.h"
 # include  "vpi_priv.h"
 # include  "vthread.h"
@@ -1081,6 +1082,75 @@ bool vvp_wire_base::is_forced(unsigned) const
       return false;
 }
 
+bool vvp_wire_base::can_splice() const
+{
+      return value_size() == 1 && initialized_() && never_forced()
+	    && !has_force_link() && !has_vpi_callbacks();
+}
+
+bool vvp_wire_base::splice_value_matches(const vvp_scalar_t&) const
+{
+      return false;
+}
+
+void vvp_wire_base::splice_store_(const vvp_scalar_t&)
+{
+      assert(0);
+}
+
+bool vvp_wire_base::initialized_() const
+{
+      return false;
+}
+
+void vvp_wire_base::end_splice()
+{
+      if (left_out_) splice_copy_();
+      splice_root_ = 0;
+      left_out_ = false;
+}
+
+void vvp_wire_base::before_add_callback_()
+{
+	// A callback of the driving net may also read the nets behind it
+	// before they would have received the value.
+      splice_end_();
+}
+
+void vvp_wire_base::splice_copy_() const
+{
+      vvp_scalar_t value;
+      if (splice_root_->fil) {
+	    const vvp_wire_base*drive
+		  = static_cast<const vvp_wire_base*>(splice_root_->fil);
+	    value = drive->scalar_value(0);
+      } else {
+	    static_cast<const vvp_fun_intermodpath*>(splice_root_->fun)
+		  ->output_scalar(value);
+      }
+      const_cast<vvp_wire_base*>(this)->splice_store_(value);
+}
+
+bool vvp_wire_vec4::splice_value_matches(const vvp_scalar_t&value) const
+{
+      return bits4_.value(0) == value.value();
+}
+
+void vvp_wire_vec4::splice_store_(const vvp_scalar_t&value)
+{
+      bits4_.set_bit(0, value.value());
+}
+
+bool vvp_wire_vec8::splice_value_matches(const vvp_scalar_t&value) const
+{
+      return bits8_.value(0).eeq(value);
+}
+
+void vvp_wire_vec8::splice_store_(const vvp_scalar_t&value)
+{
+      bits8_.set_bit(0, value);
+}
+
 vvp_wire_vec4::vvp_wire_vec4(unsigned wid, vvp_bit4_t init)
 : bits4_(wid, init)
 {
@@ -1090,6 +1160,7 @@ vvp_wire_vec4::vvp_wire_vec4(unsigned wid, vvp_bit4_t init)
 vvp_net_fil_t::prop_t vvp_wire_vec4::filter_vec4(const vvp_vector4_t&bit, vvp_vector4_t&rep,
 						 unsigned base, unsigned vwid)
 {
+      splice_end_left_out_();
 	// The usual case for a gate level net: a complete scalar that
 	// was never forced. This does the same as the general code.
       if (vwid == 1 && base == 0 && bit.size() == 1 &&
@@ -1140,6 +1211,7 @@ vvp_net_fil_t::prop_t vvp_wire_vec4::filter_vec8(const vvp_vector8_t&bit,
                                                  unsigned base,
                                                  unsigned vwid)
 {
+      splice_end_();
       assert(bits4_.size() == vwid);
 
 	// Keep track of the value being driven from this net, even if
@@ -1164,6 +1236,7 @@ unsigned vvp_wire_vec4::filter_size() const
 
 void vvp_wire_vec4::force_fil_vec4(const vvp_vector4_t&val, const vvp_vector2_t&mask)
 {
+      splice_end_();
       force_mask(mask);
 
       if (force4_.size() == 0) {
@@ -1191,6 +1264,7 @@ void vvp_wire_vec4::force_fil_real(double, const vvp_vector2_t&)
 
 void vvp_wire_vec4::release(vvp_net_ptr_t ptr, bool net_flag)
 {
+      splice_end_();
       vvp_vector2_t mask (vvp_vector2_t::FILL1, bits4_.size());
       if (net_flag) {
 	      // Wires revert to their unforced value after release.
@@ -1210,6 +1284,7 @@ void vvp_wire_vec4::release(vvp_net_ptr_t ptr, bool net_flag)
 
 void vvp_wire_vec4::release_pv(vvp_net_ptr_t ptr, unsigned base, unsigned wid, bool net_flag)
 {
+      splice_end_();
       assert(bits4_.size() >= base + wid);
 
       vvp_vector2_t mask (vvp_vector2_t::FILL0, bits4_.size());
@@ -1248,16 +1323,19 @@ vvp_bit4_t vvp_wire_vec4::filtered_value_(unsigned idx) const
 
 vvp_bit4_t vvp_wire_vec4::value(unsigned idx) const
 {
+      splice_read_();
       return filtered_value_(idx);
 }
 
 vvp_scalar_t vvp_wire_vec4::scalar_value(unsigned idx) const
 {
+      splice_read_();
       return vvp_scalar_t(value(idx),6,6);
 }
 
 void vvp_wire_vec4::vec4_value(vvp_vector4_t&val) const
 {
+      splice_read_();
       val = bits4_;
       if (test_force_mask_is_zero())
 	    return;
@@ -1268,6 +1346,7 @@ void vvp_wire_vec4::vec4_value(vvp_vector4_t&val) const
 
 vvp_bit4_t vvp_wire_vec4::driven_value(unsigned idx) const
 {
+      splice_read_();
       return bits4_.value(idx);
 }
 
@@ -1287,6 +1366,7 @@ vvp_net_fil_t::prop_t vvp_wire_vec8::filter_vec4(const vvp_vector4_t&bit,
                                                  unsigned base,
                                                  unsigned vwid)
 {
+      splice_end_left_out_();
       assert(bits8_.size() == vwid);
       assert(base <= vwid && bit.size() <= vwid - base);
 
@@ -1314,6 +1394,7 @@ vvp_net_fil_t::prop_t vvp_wire_vec8::filter_vec4(const vvp_vector4_t&bit,
 
 vvp_net_fil_t::prop_t vvp_wire_vec8::filter_vec8(const vvp_vector8_t&bit, vvp_vector8_t&rep, unsigned base, unsigned vwid)
 {
+      splice_end_left_out_();
       assert(vwid == bits8_.size());
 	// Keep track of the value being driven from this net, even if
 	// it is not ultimately what survives the force filter.
@@ -1346,11 +1427,13 @@ unsigned vvp_wire_vec8::filter_size() const
 
 void vvp_wire_vec8::force_fil_vec4(const vvp_vector4_t&val, const vvp_vector2_t&mask)
 {
+      splice_end_();
       force_fil_vec8(vvp_vector8_t(val,6,6), mask);
 }
 
 void vvp_wire_vec8::force_fil_vec8(const vvp_vector8_t&val, const vvp_vector2_t&mask)
 {
+      splice_end_();
       force_mask(mask);
 
       if (force8_.size() == 0) {
@@ -1373,6 +1456,7 @@ void vvp_wire_vec8::force_fil_real(double, const vvp_vector2_t&)
 
 void vvp_wire_vec8::release(vvp_net_ptr_t ptr, bool net_flag)
 {
+      splice_end_();
 	// Wires revert to their unforced value after release.
       vvp_vector2_t mask (vvp_vector2_t::FILL1, bits8_.size());
       release_mask(mask);
@@ -1390,6 +1474,7 @@ void vvp_wire_vec8::release(vvp_net_ptr_t ptr, bool net_flag)
 
 void vvp_wire_vec8::release_pv(vvp_net_ptr_t ptr, unsigned base, unsigned wid, bool net_flag)
 {
+      splice_end_();
       assert(bits8_.size() >= base + wid);
 
       vvp_vector2_t mask (vvp_vector2_t::FILL0, bits8_.size());
@@ -1429,16 +1514,19 @@ vvp_scalar_t vvp_wire_vec8::filtered_value_(unsigned idx) const
 
 vvp_bit4_t vvp_wire_vec8::value(unsigned idx) const
 {
+      splice_read_();
       return filtered_value_(idx).value();
 }
 
 vvp_scalar_t vvp_wire_vec8::scalar_value(unsigned idx) const
 {
+      splice_read_();
       return filtered_value_(idx);
 }
 
 vvp_vector8_t vvp_wire_vec8::vec8_value() const
 {
+      splice_read_();
       vvp_vector8_t tmp = bits8_;
       for (unsigned idx = 0 ; idx < bits8_.size() ; idx += 1)
 	    tmp.set_bit(idx, filtered_value_(idx));
@@ -1447,11 +1535,13 @@ vvp_vector8_t vvp_wire_vec8::vec8_value() const
 
 void vvp_wire_vec8::vec4_value(vvp_vector4_t&val) const
 {
+      splice_read_();
       val = reduce4(vec8_value());
 }
 
 vvp_bit4_t vvp_wire_vec8::driven_value(unsigned idx) const
 {
+      splice_read_();
       return bits8_.value(idx).value();
 }
 

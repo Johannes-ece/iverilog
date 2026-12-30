@@ -955,6 +955,7 @@ void vvp_vpi_callback::attach_as_word(vvp_array_t arr, unsigned long addr)
 
 void vvp_vpi_callback::add_vpi_callback(value_callback*cb)
 {
+      before_add_callback_();
       vpip_add_value_callback(&vpi_callbacks_, cb);
 }
 

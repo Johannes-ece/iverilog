@@ -42,6 +42,8 @@ class vvp_vpi_callback {
       void attach_as_word(struct __vpiArray* arr, unsigned long addr);
 
       void add_vpi_callback(value_callback*);
+      bool has_vpi_callbacks() const
+      { return vpi_callbacks_ || array_words_; }
 #ifdef CHECK_WITH_VALGRIND
 	/* This has only been tested at EOS. */
       void clear_all_callbacks(void);
@@ -52,6 +54,9 @@ class vvp_vpi_callback {
       virtual void get_value(struct t_vpi_value*value) =0;
 
     protected:
+	// A net may have to prepare before it can call callbacks.
+      virtual void before_add_callback_() { }
+
 	// Derived classes call this method to indicate that it is
 	// time to call the callback.
       void run_vpi_callbacks()

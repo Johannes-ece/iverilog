@@ -19,6 +19,7 @@
 
 # include  "config.h"
 # include  "vvp_net.h"
+# include  "splice.h"
 # include  "vvp_net_sig.h"
 # include  "vvp_island.h"
 # include  "vpi_priv.h"
@@ -77,6 +78,7 @@ void* vvp_net_t::operator new (size_t size)
 	// The functor and the filter of the net are allocated next, so they
 	// follow it in memory.
       void*net = vvp_net_fun_t::heap_.alloc_line(VVP_NET_STRIDE);
+      vvp_splice_add_net(static_cast<vvp_net_t*>(net));
       count_vvp_nets += 1;
       size_vvp_nets += VVP_NET_STRIDE;
       return net;
@@ -313,6 +315,7 @@ static inline bool is_modpath_src(vvp_net_ptr_t port)
 
 void vvp_net_t::link(vvp_net_ptr_t port_to_link)
 {
+      if (vvp_spliced_count) vvp_unsplice(this);
       vvp_net_ptr_t&next = port_to_link.ptr()->port[port_to_link.port()];
       fanout_changed();
 
@@ -340,6 +343,7 @@ void vvp_net_t::link(vvp_net_ptr_t port_to_link)
 
 void vvp_net_t::unlink(vvp_net_ptr_t dst_ptr)
 {
+      if (vvp_spliced_count) vvp_unsplice(this);
       if (!last_modpath_src.empty())
 	    last_modpath_src.erase(this);
       fanout_changed();

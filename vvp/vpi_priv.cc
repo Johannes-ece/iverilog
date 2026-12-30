@@ -20,6 +20,7 @@
 
 # include  "version_base.h"
 # include  "vpi_priv.h"
+# include  "splice.h"
 # include  "vvp_net_sig.h"
 # include  "schedule.h"
 # include  "logic.h"
@@ -1788,6 +1789,9 @@ vpiHandle vpi_handle_multi(PLI_INT32 type,
 		port1, port2, port1_has_index, port1_bit_index,
 		port2_has_index, port2_bit_index))
 	    return existing;
+
+	// The connections are inspected and changed from here on.
+      vvp_unsplice_all();
 
 	// Get the names of both ports
       std::string port1_name(vpi_get_str(vpiName, ref1));

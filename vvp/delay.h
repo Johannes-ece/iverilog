@@ -320,6 +320,12 @@ class vvp_fun_intermodpath  : public vvp_net_fun_t, private vvp_gen_event_s {
       void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
                      vvp_context_t) override;
 
+	// The value that a scalar path now sends, if it is a scalar path.
+      bool output_scalar(vvp_scalar_t&value) const;
+	// The receiver of this path was a net that passes on only changes
+	// and is now left out.
+      void set_filtered(bool flag) { filtered_ = flag; }
+
       void get_delay12(vvp_time64_t out[12]) const;
       void get_delay12(double out[12]) const;
       virtual void put_delay12(const vvp_time64_t in[12], const double real[12]);
@@ -340,6 +346,7 @@ class vvp_fun_intermodpath  : public vvp_net_fun_t, private vvp_gen_event_s {
       vvp_vector4_t cur_vec4_;
       intermodpath_scalar_state*scalar_;
       bool width_known_;
+      bool filtered_ = false;
 
       vvp_time64_t delay_[12] = {};
       // Retain annotation values independently of the effective event delays.

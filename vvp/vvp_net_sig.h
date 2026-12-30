@@ -22,6 +22,7 @@
 # include  "config.h"
 # include  "vpi_user.h"
 # include  "vvp_net.h"
+# include  "splice.h"
 # include  "vvp_object.h"
 # include  <string>
 # include  <cstddef>
@@ -473,6 +474,36 @@ class vvp_wire_base  : public vvp_net_fil_t, public vvp_signal_value {
         // Support for $countdrivers
       virtual vvp_bit4_t driven_value(unsigned idx) const;
       virtual bool is_forced(unsigned idx) const;
+
+	// Support for leaving out port nets, see splice.h.
+      bool can_splice() const;
+	// True if this net now has the given value.
+      virtual bool splice_value_matches(const vvp_scalar_t&value) const;
+	// The nets behind root are left out: this is either root
+	// itself or, with left_out set, one of them.
+      void begin_splice(vvp_net_t*root, bool left_out)
+      { splice_root_ = root; left_out_ = left_out; }
+      void end_splice();
+
+    protected:
+      void before_add_callback_() override;
+	// Take the value of the driving net while this net is left out.
+      void splice_read_() const
+      { if (left_out_) splice_copy_(); }
+	// Put the nets back before others send to a net that is left out.
+      void splice_end_left_out_()
+      { if (left_out_) vvp_unsplice(splice_root_); }
+	// Put the nets back before anything else concerns them.
+      void splice_end_()
+      { if (splice_root_) vvp_unsplice(splice_root_); }
+      virtual void splice_store_(const vvp_scalar_t&value);
+      virtual bool initialized_() const;
+
+    private:
+      void splice_copy_() const;
+
+      vvp_net_t*splice_root_ = 0;
+      bool left_out_ = false;
 };
 
 class vvp_wire_vec4 : public vvp_wire_base {
@@ -509,7 +540,11 @@ class vvp_wire_vec4 : public vvp_wire_base {
       vvp_bit4_t driven_value(unsigned idx) const override;
       bool is_forced(unsigned idx) const override;
 
+      bool splice_value_matches(const vvp_scalar_t&value) const override;
+
     private:
+      void splice_store_(const vvp_scalar_t&value) override;
+      bool initialized_() const override { return !needs_init_; }
       vvp_bit4_t filtered_value_(unsigned idx) const;
 
     private:
@@ -556,7 +591,11 @@ class vvp_wire_vec8 : public vvp_wire_base {
       vvp_bit4_t driven_value(unsigned idx) const override;
       bool is_forced(unsigned idx) const override;
 
+      bool splice_value_matches(const vvp_scalar_t&value) const override;
+
     private:
+      void splice_store_(const vvp_scalar_t&value) override;
+      bool initialized_() const override { return !needs_init_; }
       vvp_scalar_t filtered_value_(unsigned idx) const;
 
     private:
