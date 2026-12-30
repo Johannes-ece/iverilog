@@ -87,14 +87,26 @@ static bool timing_condition_satisfied(vpiHandle condition, unsigned code)
       return value.value.scalar == ((code & 1) ? vpi1 : vpi0);
 }
 
+unsigned tchk_settings_version = 1;
+
+static_assert(sizeof(vvp_fun_tchk_paired) <= 64, "takes more than a cache line");
+
+vvp_fun_tchk_paired::vvp_fun_tchk_paired(int reference_edge, int data_edge)
+: made_for_(0), simple_(false), listens_{false, false, false, false},
+  include_zero_(false), reference_edge_(reference_edge), data_edge_(data_edge),
+  have_reference_(false), have_data_(false), previous_{BIT4_X, BIT4_X},
+  reference_time_(0), data_time_(0), before_(0), after_(0)
+{
+}
+
 vvp_fun_tchk_width::vvp_fun_tchk_width(int start_edge,
                                       vvp_time64_t limit,
                                       vvp_time64_t threshold,
                                       unsigned condition_code)
-: vpi_tchk(nullptr), previous_(BIT4_X), condition_code_(condition_code),
-  start_edge_(start_edge),
-  close_edge_(start_edge == 1 ? -1 : 1),
-  limit_(limit), threshold_(threshold), opening_time_(0), have_opening_(false)
+: mode_(UNKNOWN), have_opening_(false), start_edge_(start_edge),
+  close_edge_(start_edge == 1 ? -1 : 1), previous_(BIT4_X),
+  condition_code_(condition_code), limit_(limit), threshold_(threshold),
+  opening_time_(0), vpi_tchk(nullptr)
 {
       assert(start_edge == 1 || start_edge == -1);
 }
@@ -103,11 +115,14 @@ void vvp_fun_tchk_width::recv_vec4(vvp_net_ptr_t port,
                                   const vvp_vector4_t& value, vvp_context_t)
 {
       assert(port.port() <= 1 && value.size() == 1);
-      if (timing_checks_off()) return;
+      if (mode_ == UNKNOWN)
+            mode_ = timing_checks_off() ? OFF : vpi_tchk->condition_ ? CONDITIONAL : SIMPLE;
+      if (mode_ == OFF) return;
       if (!accepts_input(port)) return;
       int transition = edge(previous_, value.value(0));
       previous_ = value.value(0);
-      if (!timing_condition_satisfied(vpi_tchk->condition_, condition_code_))
+      if (mode_ == CONDITIONAL &&
+          !timing_condition_satisfied(vpi_tchk->condition_, condition_code_))
             return;
       if (transition == start_edge_) {
             opening_time_ = schedule_simtime();
@@ -390,11 +405,9 @@ vvp_fun_tchk_recrem::vvp_fun_tchk_recrem(int reference_edge, int data_edge,
                                                vvp_time64_t removal_limit,
                                                unsigned reference_condition_value,
                                                unsigned data_condition_value)
-: vpi_tchk(nullptr), previous_{BIT4_X, BIT4_X},
-  reference_edge_(reference_edge), data_edge_(data_edge),
+: vvp_fun_tchk_paired(reference_edge, data_edge), vpi_tchk(nullptr),
   condition_values_{reference_condition_value, data_condition_value},
-  recovery_limit_(recovery_limit), removal_limit_(removal_limit),
-  reference_time_(0), data_time_(0), have_reference_(false), have_data_(false)
+  recovery_limit_(recovery_limit), removal_limit_(removal_limit)
 {
       assert(reference_edge >= -1 && reference_edge <= 1);
       assert(data_edge >= -1 && data_edge <= 1);
@@ -511,7 +524,7 @@ bool vvp_fun_tchk_recrem::can_change_shifts(vvp_time64_t next_data_shift) const
       assert(startup_group_);
       if (schedule_simtime() || have_reference_ || have_data_) return false;
       auto*sh = static_cast<vvp_fun_tchk_setuphold*>(startup_group_->sh[0]->fun);
-      auto*data = sh->data_transport;
+      vvp_fun_tchk_delay*data = sh->data_transport;
       // An HDL negative HOLD may already have queued its initial X. Retain
       // that event: a future known value must not overtake it. Once data
       // has ever left X the named terminal may have observable history.
@@ -571,7 +584,8 @@ const char* vvp_fun_tchk_recrem::configure(tchk_limit recovery, tchk_limit remov
 void vvp_fun_tchk_recrem::approximate_signed()
 {
       assert(vpi_tchk && vpi_tchk->file_idx_ < file_names.size());
-      const auto approximate = [&](const char*role, bool&negative, vvp_time64_t&limit) {
+      const auto approximate = [&](const char*role, tchk_setting<bool>&negative,
+                                   tchk_setting<vvp_time64_t>&limit) {
             if (!negative) return;
             vpi_printf("%s:%u: sorry: incompatible shared delays for negative %s on "
                        "$recrem in %s; using zero.\n",
@@ -602,10 +616,49 @@ vvp_time64_t vvp_fun_tchk_recrem::effective_removal() const
       return removal_limit_ - clock_shift_;
 }
 
+void vvp_fun_tchk_recrem::update_simple_()
+{
+      made_for_ = tchk_settings_version;
+      signals_.lookup(vpi_tchk->reference_, vpi_tchk->data_);
+      simple_ = !exact && signals_.reference->node != signals_.data->node
+            && !vpi_tchk->reference_condition_ && !vpi_tchk->data_condition_
+            && !vpi_tchk->stamp_ && vpi_tchk->stamp_constant_
+            && !vpi_tchk->enable_ && vpi_tchk->enable_constant_
+            && !timing_checks_off();
+      if (!simple_) return;
+      listens_[0] = !control_shift_;
+      listens_[1] = !clock_shift_;
+      listens_[2] = listens_[3] = true;
+      before_ = effective_removal();
+      after_ = effective_recovery();
+      include_zero_ = before_ != 0 && after_ != 0;
+}
+
 void vvp_fun_tchk_recrem::recv_vec4(vvp_net_ptr_t port,
                                        const vvp_vector4_t& value,
                                        vvp_context_t)
 {
+      if (made_for_ != tchk_settings_version) update_simple_();
+      if (simple_) {
+            const unsigned from = port.port();
+            const unsigned role = from & 1;
+            if (!listens_[from] || !simple_event_(role, value.value(0))) return;
+            const vvp_time64_t now = schedule_simtime();
+            if (role == 0) {
+                  reference_time_ = now;
+                  have_reference_ = true;
+                  const vvp_time64_t interval = now - data_time_;
+                  if (have_data_ && interval < before_ && (include_zero_ || interval))
+                        violation(now, false, interval);
+            } else {
+                  data_time_ = now;
+                  have_data_ = true;
+                  const vvp_time64_t interval = now - reference_time_;
+                  if (have_reference_ && interval < after_)
+                        violation(now, true, interval);
+            }
+            return;
+      }
       if (exact) {
             if (port.port() > 1 || timing_checks_off()) return;
             const unsigned which = port.port();
@@ -737,7 +790,7 @@ void vvp_fun_tchk_delay::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t& valu
       if (shift) {
             if (startup_recrem && next == BIT4_X && !transport_started_ && !schedule_simtime()) {
                   auto& due = startup_recrem->startup_group_->initial_data_x_due;
-                  due = std::max(due, shift);
+                  due = std::max<vvp_time64_t>(due, shift);
             }
             // Copy the value now. Do not reread the source when the event fires.
             schedule_propagate_vector(port.ptr(), shift, value);
@@ -986,21 +1039,72 @@ vvp_fun_tchk_setuphold::vvp_fun_tchk_setuphold(int reference_edge, int data_edge
                                                vvp_time64_t hold_limit,
                                                unsigned reference_condition_value,
                                                unsigned data_condition_value)
-: vpi_tchk(nullptr), previous_{BIT4_X, BIT4_X},
-  reference_edge_(reference_edge), data_edge_(data_edge),
+: vvp_fun_tchk_paired(reference_edge, data_edge), vpi_tchk(nullptr),
   condition_values_{reference_condition_value, data_condition_value},
-  setup_limit_(setup_limit), hold_limit_(hold_limit),
-  reference_time_(0), data_time_(0), have_reference_(false), have_data_(false)
+  setup_limit_(setup_limit), hold_limit_(hold_limit)
 {
       assert(reference_edge >= -1 && reference_edge <= 1);
       assert(data_edge >= -1 && data_edge <= 1);
       assert(reference_condition_value <= 1 && data_condition_value <= 1);
 }
 
+void vvp_fun_tchk_setuphold::effective_window_(vvp_time64_t&setup, vvp_time64_t&hold) const
+{
+      if (clock_delay_() > data_delay_()) {
+            const auto relative = clock_delay_() - data_delay_();
+            setup = negative_setup ? relative - setup_limit_ : relative + setup_limit_;
+            hold = hold_limit_ - relative;
+      } else {
+            const auto relative = data_delay_() - clock_delay_();
+            setup = setup_limit_ - relative;
+            hold = negative_hold ? relative - hold_limit_ : relative + hold_limit_;
+      }
+}
+
+void vvp_fun_tchk_setuphold::update_simple_()
+{
+      made_for_ = tchk_settings_version;
+      signals_.lookup(vpi_tchk->reference_, vpi_tchk->data_);
+      simple_ = !exact && signals_.data && signals_.reference->node != signals_.data->node
+            && !vpi_tchk->reference_condition_ && !vpi_tchk->data_condition_
+            && !vpi_tchk->stamp_ && vpi_tchk->stamp_constant_
+            && !vpi_tchk->enable_ && vpi_tchk->enable_constant_
+            && !timing_checks_off();
+      if (!simple_) return;
+      listens_[0] = !reference_shift;
+      listens_[1] = !data_transport->shift;
+      listens_[2] = data_transport->shift != 0;
+      listens_[3] = true;
+      if (setup_limit_ || hold_limit_) effective_window_(before_, after_);
+      else before_ = after_ = 0; // Never violated
+      include_zero_ = before_ != 0 && after_ != 0;
+}
+
 void vvp_fun_tchk_setuphold::recv_vec4(vvp_net_ptr_t port,
                                        const vvp_vector4_t& value,
                                        vvp_context_t)
 {
+      if (made_for_ != tchk_settings_version) update_simple_();
+      if (simple_) {
+            const unsigned from = port.port();
+            const unsigned role = from == 1 || from == 2;
+            if (!listens_[from] || !simple_event_(role, value.value(0))) return;
+            const vvp_time64_t now = schedule_simtime();
+            if (role == 0) {
+                  reference_time_ = now;
+                  have_reference_ = true;
+                  const vvp_time64_t interval = now - data_time_;
+                  if (have_data_ && interval < before_ && (include_zero_ || interval))
+                        violation(now, true, interval, before_);
+            } else {
+                  data_time_ = now;
+                  have_data_ = true;
+                  const vvp_time64_t interval = now - reference_time_;
+                  if (have_reference_ && interval < after_)
+                        violation(now, false, interval, after_);
+            }
+            return;
+      }
       if (exact) {
             if (port.port() > 1 || timing_checks_off()) return;
             const unsigned which = port.port();
@@ -1072,15 +1176,7 @@ void vvp_fun_tchk_setuphold::process_events(bool reference_event, bool data_even
       // standalone window; two zero limits therefore never violate.
       if (!setup_limit_ && !hold_limit_) return;
       vvp_time64_t setup, hold;
-      if (clock_delay_() > data_delay_()) {
-            const auto relative = clock_delay_() - data_delay_();
-            setup = negative_setup ? relative - setup_limit_ : relative + setup_limit_;
-            hold = hold_limit_ - relative;
-      } else {
-            const auto relative = data_delay_() - clock_delay_();
-            setup = setup_limit_ - relative;
-            hold = negative_hold ? relative - hold_limit_ : relative + hold_limit_;
-      }
+      effective_window_(setup, hold);
       bool setup_violation = false;
       bool hold_violation = false;
       vvp_time64_t setup_interval = 0, hold_interval = 0;

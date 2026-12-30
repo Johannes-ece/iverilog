@@ -41,6 +41,8 @@ class permaheap {
       ~permaheap();
 
       void* alloc(size_t size);
+	// The same, but start at a cache line.
+      void* alloc_line(size_t size);
 
       size_t heap_total() const { return heap_total_; }
 

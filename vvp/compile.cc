@@ -1327,7 +1327,7 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
       const auto*other = static_cast<vvp_fun_tchk_setuphold*>(group->second[1]->fun);
       if (aliases.count(rr->vpi_tchk->reference_) || aliases.count(rr->vpi_tchk->data_) ||
           aliases.count(first->vpi_tchk->data_)) return false;
-      auto*data = first->data_transport;
+      vvp_fun_tchk_delay*data = first->data_transport;
       const auto clock_it = timing_delays.find(link.clock);
       const auto control_it = timing_delays.find(link.control);
       if (clock_it == timing_delays.end() || control_it == timing_delays.end()) return false;

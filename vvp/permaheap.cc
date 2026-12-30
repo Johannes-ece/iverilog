@@ -18,6 +18,7 @@
  */
 
 # include  "permaheap.h"
+# include  <cstdint>
 # include  <cstdlib>
 # include  <new>
 #if defined(__linux__)
@@ -67,4 +68,15 @@ void* permaheap::alloc(size_t size)
       chunk_remaining_ -= size;
 
       return res;
+}
+
+void* permaheap::alloc_line(size_t size)
+{
+      const size_t LINE = 64;
+      const size_t skip = -reinterpret_cast<uintptr_t>(chunk_ptr_) % LINE;
+      if (skip + size <= chunk_remaining_) {
+	    chunk_ptr_ += skip;
+	    chunk_remaining_ -= skip;
+      }
+      return alloc(size);
 }

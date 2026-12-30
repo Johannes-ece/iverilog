@@ -60,17 +60,24 @@ class vvp_fun_tchk_width : public vvp_fun_tchk_pulse {
                          vvp_time64_t threshold, unsigned condition_code);
       void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t& value,
                      vvp_context_t) override;
-      __vpiTchkWidth* vpi_tchk;
+
+      static void* operator new(std::size_t size) { return heap_.alloc_line(size); }
 
     private:
+	// All that an event needs fits in one cache line, this check sees
+	// every clock edge.
+      enum { UNKNOWN, SIMPLE, CONDITIONAL, OFF } mode_ : 8;
+      bool have_opening_;
+      signed char start_edge_;
+      signed char close_edge_;
       vvp_bit4_t previous_;
       unsigned condition_code_;
-      int start_edge_;
-      int close_edge_;
       vvp_time64_t limit_;
       vvp_time64_t threshold_;
       vvp_time64_t opening_time_;
-      bool have_opening_;
+    public:
+      __vpiTchkWidth* vpi_tchk;
+    private:
       void violation(vvp_time64_t now, vvp_time64_t width);
       friend class __vpiTchkWidth;
 };
@@ -110,6 +117,61 @@ struct tchk_signal_pair {
       }
     private:
       void lookup_(__vpiHandle*reference_handle, __vpiHandle*data_handle);
+};
+
+/*
+ * A setting that the paired checks derive other values from. The checks
+ * keep these values until any setting changes.
+ */
+extern unsigned tchk_settings_version;
+
+template <class T> class tchk_setting {
+    public:
+      explicit tchk_setting(T value = T()) : value_(value) { }
+      operator const T&() const { return value_; }
+      T operator->() const { return value_; }
+      T operator= (T value)
+      {
+	    value_ = value;
+	    tchk_settings_version += 1;
+	    return value;
+      }
+      T operator+= (T value) { return *this = value_ + value; }
+    private:
+      T value_;
+};
+
+/*
+ * This is the part of $setuphold and $recrem that an event needs if the
+ * check has no conditions and its terminals are different nets. These
+ * checks see every clock edge of every cell, so it fits in one cache line.
+ */
+class vvp_fun_tchk_paired : public vvp_net_fun_t {
+    public:
+      vvp_fun_tchk_paired(int reference_edge, int data_edge);
+
+      static void* operator new(std::size_t size) { return heap_.alloc_line(size); }
+
+    protected:
+	// Note the new value. Is this an event of the check?
+      bool simple_event_(unsigned role, vvp_bit4_t next)
+      {
+	    const vvp_bit4_t before = previous_[role];
+	    if (before == next) return false;
+	    previous_[role] = next;
+	    const int want = role ? data_edge_ : reference_edge_;
+	    return want == 0 || edge(before, next) == want;
+      }
+
+      unsigned made_for_;      // tchk_settings_version, or 0
+      bool simple_;            // Nothing but the fields here is needed.
+      bool listens_[4];        // The ports that deliver a terminal
+      bool include_zero_;
+      signed char reference_edge_, data_edge_;
+      bool have_reference_, have_data_;
+      vvp_bit4_t previous_[2];
+      vvp_time64_t reference_time_, data_time_;
+      vvp_time64_t before_, after_; // The window around the reference
 };
 
 class vvp_fun_tchk_two_event : public vvp_net_fun_t {
@@ -177,7 +239,7 @@ extern const char* tchk_apply_exact(__vpiScope*scope);
 
 /* A combined declaration is one observable timing check, with independent
  * reference/data histories and recovery/removal limits. */
-class vvp_fun_tchk_recrem : public vvp_net_fun_t {
+class vvp_fun_tchk_recrem : public vvp_fun_tchk_paired {
     public:
       vvp_fun_tchk_recrem(int reference_edge, int data_edge,
                              vvp_time64_t recovery_limit, vvp_time64_t removal_limit,
@@ -186,7 +248,7 @@ class vvp_fun_tchk_recrem : public vvp_net_fun_t {
       void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t& value,
                      vvp_context_t) override;
       __vpiTchkRecRem* vpi_tchk;
-      bool negative_recovery = false, negative_removal = false;
+      tchk_setting<bool> negative_recovery, negative_removal;
       bool joint_shifts(vvp_time64_t&clock, vvp_time64_t&control) const;
       void bind_joint(vvp_time64_t clock, vvp_time64_t control);
       void bind_startup_group(vvp_recrem_group group);
@@ -198,27 +260,24 @@ class vvp_fun_tchk_recrem : public vvp_net_fun_t {
       vvp_fun_tchk_delay*clock_stream = nullptr;
       vvp_fun_tchk_delay*control_stream = nullptr;
       tchk_limit requested[2] = {{0,false},{0,false}};
-      bool exact = false;
+      tchk_setting<bool> exact;
       void exact_event(bool reference) { process_events(reference, !reference); }
 
     private:
       friend class tchk_exact_solver;
-      vvp_time64_t exact_clock_ = 0, exact_control_ = 0;
+      tchk_setting<vvp_time64_t> exact_clock_, exact_control_;
       tchk_signal_pair signals_;
       std::unique_ptr<vvp_recrem_group> startup_group_;
-      vvp_time64_t clock_shift_ = 0, control_shift_ = 0;
+      tchk_setting<vvp_time64_t> clock_shift_, control_shift_;
       bool can_change_shifts(vvp_time64_t next_data_shift) const;
       void set_group_shifts(const vvp_recrem_group& group, vvp_time64_t clock,
                             vvp_time64_t control, vvp_time64_t data, bool signed_rr);
       friend class vvp_fun_tchk_delay;
       vvp_time64_t effective_recovery() const;
       vvp_time64_t effective_removal() const;
-      vvp_bit4_t previous_[2];
-      int reference_edge_, data_edge_;
+      void update_simple_();
       unsigned condition_values_[2];
-      vvp_time64_t recovery_limit_, removal_limit_;
-      vvp_time64_t reference_time_, data_time_;
-      bool have_reference_, have_data_;
+      tchk_setting<vvp_time64_t> recovery_limit_, removal_limit_;
       void process_events(bool reference_event, bool data_event);
       void violation(vvp_time64_t now, bool recovery, vvp_time64_t interval);
       friend class __vpiTchkRecRem;
@@ -243,7 +302,7 @@ class vvp_fun_tchk_delay : public vvp_net_fun_t {
 
       std::vector<vvp_fun_tchk_setuphold*> checks;
       std::vector<vvp_net_t*> reference_checks;
-      vvp_time64_t shift = 0;
+      tchk_setting<vvp_time64_t> shift;
       bool unsupported_consumer = false;
       bool joint_recrem = false;
       vvp_fun_tchk_recrem* startup_recrem = nullptr;
@@ -267,23 +326,23 @@ class vvp_fun_tchk_delay : public vvp_net_fun_t {
       ~vvp_fun_tchk_delay() override;
 };
 
-class vvp_fun_tchk_setuphold : public vvp_net_fun_t {
+class vvp_fun_tchk_setuphold : public vvp_fun_tchk_paired {
     public:
       // All checks on the same clock use the same reference delivery.
-      vvp_time64_t reference_shift = 0;
-      bool negative_setup = false;
+      tchk_setting<vvp_time64_t> reference_shift;
+      tchk_setting<bool> negative_setup;
       vvp_fun_tchk_delay* annotatable_reference = nullptr;
       bool has_edge_qualifiers() const { return reference_edge_ && data_edge_; }
       bool static_negative_setup() const { return negative_setup && !annotatable_reference; }
       vvp_time64_t negative_setup_magnitude() const
-      { return negative_setup ? setup_limit_ : 0; }
+      { return negative_setup ? vvp_time64_t(setup_limit_) : 0; }
       bool accepts_reference_shift(vvp_time64_t shift) const;
       bool joint_data_pair(const vvp_fun_tchk_setuphold& peer, bool falling_clock, bool startup) const;
       void approximate_negative_setup();
-      vvp_fun_tchk_delay* data_transport = nullptr;
+      tchk_setting<vvp_fun_tchk_delay*> data_transport;
       bool connected = true; // false if +notimingchecks turned it off
       const char* configure(tchk_limit setup, tchk_limit hold);
-      bool negative_hold = false;
+      tchk_setting<bool> negative_hold;
       vvp_fun_tchk_setuphold(int reference_edge, int data_edge,
                              vvp_time64_t setup_limit, vvp_time64_t hold_limit,
                              unsigned reference_condition_value,
@@ -294,20 +353,18 @@ class vvp_fun_tchk_setuphold : public vvp_net_fun_t {
 
       vvp_fun_tchk_delay*clock_stream = nullptr;
       tchk_limit requested[2] = {{0,false},{0,false}};
-      bool exact = false;
+      tchk_setting<bool> exact;
       void exact_event(bool reference) { process_events(reference, !reference); }
 
     private:
       friend class tchk_exact_solver;
-      vvp_time64_t exact_clock_ = 0, exact_data_ = 0;
+      tchk_setting<vvp_time64_t> exact_clock_, exact_data_;
       vvp_time64_t clock_delay_() const { return exact ? exact_clock_ : reference_shift; }
       vvp_time64_t data_delay_() const { return exact ? exact_data_ : data_transport->shift; }
-      vvp_bit4_t previous_[2];
-      int reference_edge_, data_edge_;
+      void effective_window_(vvp_time64_t&setup, vvp_time64_t&hold) const;
+      void update_simple_();
       unsigned condition_values_[2];
-      vvp_time64_t setup_limit_, hold_limit_;
-      vvp_time64_t reference_time_, data_time_;
-      bool have_reference_, have_data_;
+      tchk_setting<vvp_time64_t> setup_limit_, hold_limit_;
       bool reference_annotation_open() const;
       void process_events(bool reference_event, bool data_event);
       void violation(vvp_time64_t now, bool setup, vvp_time64_t interval,
