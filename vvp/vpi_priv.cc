@@ -1887,6 +1887,7 @@ vpiHandle vpi_handle_multi(PLI_INT32 type,
             new_net->port[0] = load.ptr()->port[load.port()];
             load.ptr()->port[load.port()] = vvp_net_ptr_t();
             *insertion.link = vvp_net_ptr_t(new_net, 0);
+            vvp_fanout_flush();
 
             if (output_signal && !port2_has_index) {
                   // Put the output filter on the delay node. Replacing the

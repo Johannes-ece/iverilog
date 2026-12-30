@@ -209,6 +209,93 @@ vvp_net_t::vvp_net_t()
 {
       fun = 0;
       fil = 0;
+      fanout_ = 0;
+}
+
+static unsigned vvp_fanout_epoch = 0;
+
+void vvp_fanout_flush()
+{
+      vvp_fanout_epoch += 1;
+}
+
+/*
+ * Lists are copied after time 0, when the netlist is linked and annotated.
+ * A list that is changed later is walked from then on, so that changing a
+ * list again and again cannot take more and more memory.
+ */
+void vvp_net_t::make_fanout_()
+{
+      if (schedule_simtime() == 0) return;
+
+      unsigned count = 0;
+      for (vvp_net_ptr_t cur = out_ ; cur.ptr()
+		 ; cur = cur.ptr()->port[cur.port()])
+	    count += 1;
+
+	// A list of one receiver has nothing to gain.
+      if (count < 2) {
+	    fanout_ = fanout_never_();
+	    return;
+      }
+
+      const size_t size = sizeof(vvp_fanout_s)
+	    + (count+1) * sizeof(vvp_fanout_s::entry_s);
+      if (size > 1024*1024) {
+	    fanout_ = fanout_never_();
+	    return;
+      }
+      vvp_fanout_s*fan = static_cast<vvp_fanout_s*>
+	    (vvp_net_fun_t::heap_.alloc(size));
+      fan->epoch = vvp_fanout_epoch;
+      fan->count = count;
+      vvp_fanout_s::entry_s*entry = fan->entries();
+      vvp_net_ptr_t cur = out_;
+      for (unsigned idx = 0 ; idx < count ; idx += 1) {
+	    entry[idx].fun = cur.ptr()->fun;
+	    entry[idx].ptr = cur;
+	    cur = cur.ptr()->port[cur.port()];
+      }
+      entry[count].fun = 0;
+      entry[count].ptr = vvp_net_ptr_t();
+      fanout_ = fan;
+}
+
+void vvp_net_t::send_fanout_(const vvp_vector4_t&val, vvp_context_t context)
+{
+      vvp_fanout_s*fan = fanout_;
+      if (fan == 0 || fan->epoch != vvp_fanout_epoch) {
+	    make_fanout_();
+	    fan = fanout_;
+	    if (fan == 0 || fan == fanout_never_()) {
+		  vvp_send_vec4(out_, val, context);
+		  return;
+	    }
+      }
+
+      const vvp_fanout_s::entry_s*entry = fan->entries();
+      const unsigned count = fan->count;
+      const unsigned ahead = count < 12 ? count : 12;
+      for (unsigned idx = 0 ; idx < ahead ; idx += 1) {
+	    vvp_prefetch(entry[idx].fun);
+	    vvp_prefetch(entry[idx].ptr.ptr());
+      }
+
+      const unsigned epoch = fan->epoch;
+      for (unsigned idx = 0 ; idx < count ; idx += 1) {
+	    if (idx + 12 < count) {
+		  vvp_prefetch(entry[idx+12].fun);
+		  vvp_prefetch(entry[idx+12].ptr.ptr());
+	    }
+	    if (entry[idx].fun)
+		  entry[idx].fun->recv_vec4(entry[idx].ptr, val, context);
+
+	      // If the receiver changed the list, then walk the rest of it.
+	    if (fanout_ != fan || vvp_fanout_epoch != epoch) {
+		  vvp_send_vec4(entry[idx+1].ptr, val, context);
+		  return;
+	    }
+      }
 }
 
 /*
@@ -227,6 +314,7 @@ static inline bool is_modpath_src(vvp_net_ptr_t port)
 void vvp_net_t::link(vvp_net_ptr_t port_to_link)
 {
       vvp_net_ptr_t&next = port_to_link.ptr()->port[port_to_link.port()];
+      fanout_changed();
 
 	// A path source goes to the head, and so does any other receiver if
 	// there are no path sources.
@@ -254,6 +342,7 @@ void vvp_net_t::unlink(vvp_net_ptr_t dst_ptr)
 {
       if (!last_modpath_src.empty())
 	    last_modpath_src.erase(this);
+      fanout_changed();
       vvp_net_t*net = dst_ptr.ptr();
       unsigned net_port = dst_ptr.port();
 

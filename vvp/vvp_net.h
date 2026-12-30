@@ -1167,6 +1167,26 @@ static inline void vvp_prefetch(const void*ptr)
 #endif
 }
 
+/*
+ * A walk down the fan-out list of a net reads every receiver just to find
+ * the next one, so it waits for the memory of one receiver after the
+ * other. This is a flat copy of a list. The functors it names can all be
+ * fetched at once, and the nets of the receivers need not be read at all.
+ */
+struct vvp_fanout_s {
+      struct entry_s {
+	    vvp_net_fun_t*fun;
+	    vvp_net_ptr_t ptr;
+      };
+      unsigned epoch;
+      unsigned count;
+	// count entries, then one that has a nil ptr.
+      entry_s*entries() { return reinterpret_cast<entry_s*>(this+1); }
+};
+
+// Call this after changing fan-out lists other than by link and unlink.
+extern void vvp_fanout_flush();
+
 class vvp_net_t {
     public:
       vvp_net_t();
@@ -1183,6 +1203,8 @@ class vvp_net_t {
       void link(vvp_net_ptr_t port);
 	// Disconnect the port from the output of this net.
       void unlink(vvp_net_ptr_t port);
+	// The fan-out list is about to change, or has just changed.
+      void fanout_changed() { if (fanout_) fanout_ = fanout_never_(); }
 
     public: // Methods to propagate output from this node.
       void send_vec4(const vvp_vector4_t&val, vvp_context_t context);
@@ -1213,6 +1235,16 @@ class vvp_net_t {
     // This needs to be public so that SDF interconnects can be inserted
     public:
       vvp_net_ptr_t out_;
+
+    private:
+	// Nil until the first use of the list, or fanout_never_() if this
+	// net walks the list.
+      vvp_fanout_s*fanout_;
+      static vvp_fanout_s*fanout_never_()
+      { return reinterpret_cast<vvp_fanout_s*>(uintptr_t(1)); }
+      void send_out_(const vvp_vector4_t&val, vvp_context_t context);
+      void send_fanout_(const vvp_vector4_t&val, vvp_context_t context);
+      void make_fanout_();
 
     public: // Need a better new for these objects.
       static void* operator new(std::size_t size);
@@ -1667,10 +1699,18 @@ inline void vvp_send_vec8_pv(vvp_net_ptr_t ptr, const vvp_vector8_t&val,
       }
 }
 
+inline void vvp_net_t::send_out_(const vvp_vector4_t&val, vvp_context_t context)
+{
+      if (fanout_ == fanout_never_())
+	    vvp_send_vec4(out_, val, context);
+      else
+	    send_fanout_(val, context);
+}
+
 inline void vvp_net_t::send_vec4(const vvp_vector4_t&val, vvp_context_t context)
 {
       if (fil == 0) {
-	    vvp_send_vec4(out_, val, context);
+	    send_out_(val, context);
 	    return;
       }
 
@@ -1680,10 +1720,10 @@ inline void vvp_net_t::send_vec4(const vvp_vector4_t&val, vvp_context_t context)
 	  case vvp_net_fil_t::STOP:
 	    break;
 	  case vvp_net_fil_t::PROP:
-	    vvp_send_vec4(out_, val, context);
+	    send_out_(val, context);
 	    break;
 	  case vvp_net_fil_t::REPL:
-	    vvp_send_vec4(out_, rep, context);
+	    send_out_(rep, context);
 	    break;
       }
 }

@@ -2273,6 +2273,7 @@ static bool intermodpath_receiver_path(vvp_net_t*driver, unsigned base,
                   node->port[0] = dst->port[link->port()];
                   dst->port[link->port()] = vvp_net_ptr_t();
                   *link = vvp_net_ptr_t(node, 0);
+                  vvp_fanout_flush();
 #ifdef CHECK_WITH_VALGRIND
                   pool_local_net(node);
                   direct_intermodpath_buses.push_back(node);

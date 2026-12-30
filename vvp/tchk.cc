@@ -446,6 +446,7 @@ static void select_pulse_source(const std::vector<vvp_net_t*>& checks, vvp_net_t
       // A qualifier can read a named delayed terminal on this same edge.
       // Deliver through the existing terminal fanout before sampling it.
       auto*tail = &delayed->out_;
+      delayed->fanout_changed();
       if (new_shift)
             while (!tail->nil())
                   tail = &tail->ptr()->port[tail->port()];
