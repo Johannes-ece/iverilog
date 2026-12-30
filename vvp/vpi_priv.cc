@@ -1953,6 +1953,7 @@ void vpi_put_delays(vpiHandle expr, p_vpi_delay delays)
       assert(expr  );
       assert(delays );
 
+      vvp_quiet_end_all();
       expr->vpi_put_delays(delays);
 
       if (vpi_trace) {

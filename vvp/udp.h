@@ -264,6 +264,9 @@ class vvp_udp_fun_core  : public vvp_wide_fun_core, private vvp_gen_event_s {
       void recv_vec4_pv(vvp_net_ptr_t port, const vvp_vector4_t&bit,
 			unsigned base, unsigned vwid, vvp_context_t) override;
       void recv_vec4_from_inputs(unsigned) override;
+      bool quiet_check(vvp_net_ptr_t port, vvp_quiet_clock_s&quiet) override;
+      void quiet_begin(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet) override;
+      void quiet_end(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet) override;
 
 #ifndef CHECK_WITH_VALGRIND
 	// These stay until the end, so keep them close to the nets.
@@ -284,6 +287,9 @@ class vvp_udp_fun_core  : public vvp_wide_fun_core, private vvp_gen_event_s {
 	// inputs, and in current_ for all others.
       vvp_udp_seq_s*memo_def_;
       unsigned inputs_;
+	// The net that has edges for this device, or nil.
+      vvp_net_t*quiet_ = 0;
+      unsigned quiet_try_ = 0;
       udp_levels_table current_;
 };
 

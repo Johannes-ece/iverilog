@@ -20,6 +20,7 @@
 # include  "config.h"
 # include  "vvp_net.h"
 # include  "splice.h"
+# include  <vector>
 # include  "vvp_net_sig.h"
 # include  "vvp_island.h"
 # include  "vpi_priv.h"
@@ -216,8 +217,11 @@ vvp_net_t::vvp_net_t()
 
 static unsigned vvp_fanout_epoch = 0;
 
+static_assert(sizeof(vvp_fanout_s) == 64, "is not one cache line");
+
 void vvp_fanout_flush()
 {
+      vvp_quiet_end_all();
       vvp_fanout_epoch += 1;
 }
 
@@ -248,7 +252,8 @@ void vvp_net_t::make_fanout_()
 	    return;
       }
       vvp_fanout_s*fan = static_cast<vvp_fanout_s*>
-	    (vvp_net_fun_t::heap_.alloc(size));
+	    (vvp_net_fun_t::heap_.alloc_line(size));
+      fan->quiet = vvp_quiet_clock_s();
       fan->epoch = vvp_fanout_epoch;
       fan->count = count;
       vvp_fanout_s::entry_s*entry = fan->entries();
@@ -263,9 +268,111 @@ void vvp_net_t::make_fanout_()
       fanout_ = fan;
 }
 
+inline bool vvp_quiet_clock_s::edge(const vvp_vector4_t&val)
+{
+      const vvp_bit4_t next = val.value(0);
+      if (next == value) return true;
+
+      const vvp_time64_t now = schedule_simtime();
+      if (now < safe_time) return false;
+      if (next == BIT4_1) {
+	    if (now - neg_time < min_low) return false;
+	    pos_time = now;
+	    pos_seen = true;
+      } else if (next == BIT4_0) {
+	    if (now - pos_time < min_high) return false;
+	    neg_time = now;
+	    neg_seen = true;
+      } else {
+	    return false;
+      }
+      value = next;
+      held += 1;
+      return true;
+}
+
+static std::vector<vvp_net_t*> quiet_nets;
+unsigned vvp_quiet_try = 0;
+
+/*
+ * Called after all the receivers got the value. If one of them may need the
+ * next edges then wait longer and longer until the next try.
+ */
+void vvp_net_t::quiet_begin_(vvp_bit4_t value)
+{
+      vvp_quiet_clock_s&quiet = fanout_->quiet;
+      if (quiet.wait > 0) {
+	    quiet.wait -= 1;
+	    return;
+      }
+      quiet.wait = quiet.backoff = quiet.backoff < 128 ? 2*quiet.backoff + 1 : 255;
+
+      vvp_quiet_try += 1;
+      quiet.net = this;
+      quiet.pos_time = quiet.neg_time = quiet.safe_time = 0;
+      quiet.min_high = quiet.min_low = 0;
+      quiet.held = 0;
+      quiet.value = value;
+      quiet.pos_seen = quiet.neg_seen = false;
+
+      const vvp_fanout_s::entry_s*entry = fanout_->entries();
+      for (unsigned idx = 0 ; idx < fanout_->count ; idx += 1) {
+	    if (entry[idx].fun && !entry[idx].fun->quiet_check(entry[idx].ptr, quiet))
+		  return;
+      }
+      for (unsigned idx = 0 ; idx < fanout_->count ; idx += 1) {
+	    if (entry[idx].fun) entry[idx].fun->quiet_begin(entry[idx].ptr, quiet);
+      }
+
+      quiet.active = true;
+      quiet.index = quiet_nets.size();
+      quiet_nets.push_back(this);
+      vvp_spliced_count += 1;
+}
+
+void vvp_net_t::quiet_end_()
+{
+      vvp_quiet_clock_s&quiet = fanout_->quiet;
+      quiet.active = false;
+      quiet_nets.back()->fanout_->quiet.index = quiet.index;
+      quiet_nets[quiet.index] = quiet_nets.back();
+      quiet_nets.pop_back();
+      vvp_spliced_count -= 1;
+
+	// This is not worth it if it happens too often.
+      if (quiet.held >= 16) quiet.wait = quiet.backoff = 0;
+
+      const vvp_fanout_s::entry_s*entry = fanout_->entries();
+      for (unsigned idx = 0 ; idx < fanout_->count ; idx += 1) {
+	    if (entry[idx].fun) entry[idx].fun->quiet_end(entry[idx].ptr, quiet);
+      }
+}
+
+void vvp_quiet_end_all()
+{
+      while (!quiet_nets.empty()) quiet_nets.back()->quiet_end_();
+}
+
+bool vvp_net_fun_t::quiet_check(vvp_net_ptr_t, vvp_quiet_clock_s&)
+{
+      return false;
+}
+
+void vvp_net_fun_t::quiet_begin(vvp_net_ptr_t, const vvp_quiet_clock_s&)
+{
+}
+
+void vvp_net_fun_t::quiet_end(vvp_net_ptr_t, const vvp_quiet_clock_s&)
+{
+}
+
 void vvp_net_t::send_fanout_(const vvp_vector4_t&val, vvp_context_t context)
 {
       vvp_fanout_s*fan = fanout_;
+      if (fan && fan->quiet.active) {
+	    if (fan->quiet.edge(val)) return;
+	    quiet_end_();
+      }
       if (fan == 0 || fan->epoch != vvp_fanout_epoch) {
 	    make_fanout_();
 	    fan = fanout_;
@@ -298,6 +405,9 @@ void vvp_net_t::send_fanout_(const vvp_vector4_t&val, vvp_context_t context)
 		  return;
 	    }
       }
+
+      if (val.size() == 1 && context == 0 && !val.has_xz())
+	    quiet_begin_(val.value(0));
 }
 
 /*

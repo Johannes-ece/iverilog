@@ -1173,6 +1173,40 @@ static inline void vvp_prefetch(const void*ptr)
  * other. This is a flat copy of a list. The functors it names can all be
  * fetched at once, and the nets of the receivers need not be read at all.
  */
+/*
+ * Most clock edges change nothing in a flip-flop. The parts of the cell only
+ * note the time and the new value, for use when another input changes. If all
+ * the receivers of a net are of this kind, and none of them would act on the
+ * next edges, then these are only noted here. Each receiver gets the last
+ * edges before anything else uses its state.
+ */
+struct vvp_quiet_clock_s {
+	// Note an edge. Return false if it must be sent.
+      inline bool edge(const vvp_vector4_t&val);
+
+      vvp_net_t*net;
+	// The last edges. They were noted here if the seen flag is set.
+      vvp_time64_t pos_time, neg_time;
+	// There is no edge that a receiver would act on after this time if
+	// the pulses are not shorter than this.
+      vvp_time64_t safe_time;
+      uint32_t min_high, min_low;
+      unsigned index;       // in the table of all of these
+      unsigned held;        // The number of edges noted
+      unsigned short wait;  // The number of edges until the next try
+      unsigned short backoff;
+      unsigned char value;
+      bool active;
+      bool pos_seen, neg_seen;
+};
+
+// The number of the current check. A device that the same net leads to by
+// two ports is not handled, and finds out by this.
+extern unsigned vvp_quiet_try;
+
+// Send what is noted anywhere.
+extern void vvp_quiet_end_all();
+
 struct vvp_fanout_s {
       struct entry_s {
 	    vvp_net_fun_t*fun;
@@ -1180,6 +1214,7 @@ struct vvp_fanout_s {
       };
       unsigned epoch;
       unsigned count;
+      vvp_quiet_clock_s quiet;
 	// count entries, then one that has a nil ptr.
       entry_s*entries() { return reinterpret_cast<entry_s*>(this+1); }
 };
@@ -1208,6 +1243,10 @@ class vvp_net_t {
 	// The list is another one from now on, and may be copied again.
 	// This is only for use when no value is being sent.
       void fanout_replaced() { fanout_ = 0; }
+
+	// Give the receivers the edges that are only noted, if any.
+      void quiet_end()
+      { if (fanout_ && fanout_ != fanout_never_() && fanout_->quiet.active) quiet_end_(); }
 
     public: // Methods to propagate output from this node.
       void send_vec4(const vvp_vector4_t&val, vvp_context_t context);
@@ -1248,6 +1287,9 @@ class vvp_net_t {
       void send_out_(const vvp_vector4_t&val, vvp_context_t context);
       void send_fanout_(const vvp_vector4_t&val, vvp_context_t context);
       void make_fanout_();
+      void quiet_begin_(vvp_bit4_t value);
+      void quiet_end_();
+      friend void vvp_quiet_end_all();
 
     public: // Need a better new for these objects.
       static void* operator new(std::size_t size);
@@ -1319,6 +1361,13 @@ class vvp_net_fun_t {
 	// to know that the net is being forced and that it needs to
 	// do something about it.
       virtual void force_flag(bool run_now);
+
+	// Support for vvp_quiet_clock_s. Return false if the next edges at
+	// the port may have an effect, otherwise add when that ends.
+      virtual bool quiet_check(vvp_net_ptr_t port, vvp_quiet_clock_s&quiet);
+	// From now on edges are only noted, until the end gives the last ones.
+      virtual void quiet_begin(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet);
+      virtual void quiet_end(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet);
 
    protected:
       void recv_vec4_pv_(vvp_net_ptr_t p, const vvp_vector4_t&bit,
@@ -1736,6 +1785,7 @@ inline void vvp_net_t::send_vec4_pv(const vvp_vector4_t&val,
 				    unsigned base, unsigned vwid,
 				    vvp_context_t context)
 {
+      quiet_end();
       if (fil == 0) {
 	    vvp_send_vec4_pv(out_, val, base, vwid, context);
 	    return;
@@ -1756,6 +1806,7 @@ inline void vvp_net_t::send_vec4_pv(const vvp_vector4_t&val,
 
 inline void vvp_net_t::send_vec8(const vvp_vector8_t&val)
 {
+      quiet_end();
       if (fil == 0) {
 	    vvp_send_vec8(out_, val);
 	    return;
@@ -1777,6 +1828,7 @@ inline void vvp_net_t::send_vec8(const vvp_vector8_t&val)
 inline void vvp_net_t::send_vec8_pv(const vvp_vector8_t&val,
 				    unsigned base, unsigned vwid)
 {
+      quiet_end();
       if (fil == 0) {
 	    vvp_send_vec8_pv(out_, val, base, vwid);
 	    return;

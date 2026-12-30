@@ -28,7 +28,7 @@
  * connection puts the net back first.
  */
 
-class vvp_net_t;
+# include  "vvp_net.h"
 
 // The number of nets that are left out.
 extern unsigned long vvp_spliced_count;
@@ -40,6 +40,8 @@ extern void vvp_splice_add_net(vvp_net_t*net);
 extern void vvp_splice_step(void);
 // Put back the net, or the nets behind it.
 extern void vvp_unsplice(vvp_net_t*net);
+// Can net read its value from root while root only notes its edges?
+extern bool vvp_quiet_can_read(const vvp_net_t*root, const vvp_net_t*net, vvp_bit4_t value);
 // Put back all nets. This is needed before the connections between nets
 // are inspected or changed.
 extern void vvp_unsplice_all(void);

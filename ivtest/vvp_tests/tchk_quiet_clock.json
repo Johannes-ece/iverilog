@@ -1,0 +1,10 @@
+{
+    "type": "normal",
+    "source": "tchk_quiet_clock.v",
+    "iverilog-args": [
+        "-g2009",
+        "-gspecify",
+        "-ginterconnect"
+    ],
+    "gold": "tchk_quiet_clock"
+}

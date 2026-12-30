@@ -148,7 +148,13 @@ struct waitable_hooks_s {
       evctl*event_ctls;
       evctl**last;
 
+	// Edges for this event may only have been noted so far. This is
+	// needed before anything waits for it.
+      void quiet_flush() { if (quiet_) quiet_->quiet_end(); }
+
     protected:
+	// The net that has edges for this event, or nil.
+      vvp_net_t*quiet_ = 0;
       void run_waiting_threads_(vthread_t&threads);
 };
 
@@ -203,6 +209,9 @@ class vvp_fun_edge_sa : public vvp_fun_edge {
 
       void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
                      vvp_context_t context) override;
+      bool quiet_check(vvp_net_ptr_t port, vvp_quiet_clock_s&quiet) override;
+      void quiet_begin(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet) override;
+      void quiet_end(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet) override;
       void recv_vec4_pv(vvp_net_ptr_t port, const vvp_vector4_t&bit,
 			unsigned base, unsigned vwid, vvp_context_t context) override;
 
@@ -351,6 +360,9 @@ class vvp_fun_event_or_sa : public vvp_fun_event_or {
 
       void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
                      vvp_context_t context) override;
+      bool quiet_check(vvp_net_ptr_t port, vvp_quiet_clock_s&quiet) override;
+      void quiet_begin(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet) override;
+      void quiet_end(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet) override;
 
     private:
       vthread_t threads_;

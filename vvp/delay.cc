@@ -943,6 +943,10 @@ void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
 
 	// Most of the time one of the paths from the latest input is enabled.
 	// Look for these first, to evaluate no other conditions.
+      for (const vvp_fun_modpath_src*cur = src_list_ ;  cur ;  cur=cur->next_)
+	    cur->quiet_flush();
+      for (const vvp_fun_modpath_src*cur = ifnone_list_ ;  cur ;  cur=cur->next_)
+	    cur->quiet_flush();
       vvp_time64_t latest_time = 0;
       for (const vvp_fun_modpath_src*cur = src_list_ ;  cur ;  cur=cur->next_) {
 	    if (!cur->waiting_for_edge() && cur->wake_time() > latest_time)
@@ -1165,6 +1169,24 @@ vvp_fun_modpath_edge::vvp_fun_modpath_edge(vvp_time64_t del[12],
       old_value_ = BIT4_X;
       posedge_ = pos;
       negedge_ = neg;
+}
+
+bool vvp_fun_modpath_edge::quiet_check(vvp_net_ptr_t port, vvp_quiet_clock_s&quiet)
+{
+      return port.port() == 0 && !quiet_is_set_() && old_value_ == quiet.value;
+}
+
+void vvp_fun_modpath_edge::quiet_begin(vvp_net_ptr_t, const vvp_quiet_clock_s&quiet)
+{
+      quiet_set_(quiet.net);
+}
+
+void vvp_fun_modpath_edge::quiet_end(vvp_net_ptr_t, const vvp_quiet_clock_s&quiet)
+{
+      quiet_set_(0);
+      old_value_ = static_cast<vvp_bit4_t>(quiet.value);
+      if (posedge_ && quiet.pos_seen) quiet_wake_(quiet.pos_time);
+      if (negedge_ && quiet.neg_seen) quiet_wake_(quiet.neg_time);
 }
 
 bool vvp_fun_modpath_edge::test_vec4(const vvp_vector4_t&bit)

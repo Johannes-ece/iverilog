@@ -60,6 +60,9 @@ class vvp_fun_tchk_width : public vvp_fun_tchk_pulse {
                          vvp_time64_t threshold, unsigned condition_code);
       void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t& value,
                      vvp_context_t) override;
+      bool quiet_check(vvp_net_ptr_t port, vvp_quiet_clock_s&quiet) override;
+      void quiet_begin(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet) override;
+      void quiet_end(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet) override;
 
       static void* operator new(std::size_t size) { return heap_.alloc_line(size); }
 
@@ -172,6 +175,9 @@ class vvp_fun_tchk_paired : public vvp_net_fun_t {
       vvp_bit4_t previous_[2];
       vvp_time64_t reference_time_, data_time_;
       vvp_time64_t before_, after_; // The window around the reference
+
+      bool quiet_check_(unsigned port, unsigned role, vvp_quiet_clock_s&quiet) const;
+      void quiet_end_(unsigned port, unsigned role, const vvp_quiet_clock_s&quiet);
 };
 
 class vvp_fun_tchk_two_event : public vvp_net_fun_t {
@@ -247,6 +253,9 @@ class vvp_fun_tchk_recrem : public vvp_fun_tchk_paired {
                              unsigned data_condition_value);
       void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t& value,
                      vvp_context_t) override;
+      bool quiet_check(vvp_net_ptr_t port, vvp_quiet_clock_s&quiet) override;
+      void quiet_begin(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet) override;
+      void quiet_end(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet) override;
       __vpiTchkRecRem* vpi_tchk;
       tchk_setting<bool> negative_recovery, negative_removal;
       bool joint_shifts(vvp_time64_t&clock, vvp_time64_t&control) const;
@@ -276,6 +285,9 @@ class vvp_fun_tchk_recrem : public vvp_fun_tchk_paired {
       vvp_time64_t effective_recovery() const;
       vvp_time64_t effective_removal() const;
       void update_simple_();
+	// The net that has edges for this check. made_for_ is 0 then.
+      vvp_net_t*quiet_ = nullptr;
+      unsigned quiet_try_ = 0;
       unsigned condition_values_[2];
       tchk_setting<vvp_time64_t> recovery_limit_, removal_limit_;
       void process_events(bool reference_event, bool data_event);
@@ -290,6 +302,9 @@ class vvp_fun_tchk_delay : public vvp_net_fun_t {
       explicit vvp_fun_tchk_delay(vvp_net_t*output);
       void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t& value,
                      vvp_context_t context) override;
+      bool quiet_check(vvp_net_ptr_t port, vvp_quiet_clock_s&quiet) override;
+      void quiet_begin(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet) override;
+      void quiet_end(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet) override;
       const char* configure(const vvp_fun_tchk_setuphold*changed, vvp_time64_t setup,
                      vvp_time64_t hold, bool negative);
       const char* configure_initial();
@@ -349,6 +364,9 @@ class vvp_fun_tchk_setuphold : public vvp_fun_tchk_paired {
                              unsigned data_condition_value);
       void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t& value,
                      vvp_context_t) override;
+      bool quiet_check(vvp_net_ptr_t port, vvp_quiet_clock_s&quiet) override;
+      void quiet_begin(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet) override;
+      void quiet_end(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet) override;
       __vpiTchkSetupHold* vpi_tchk;
 
       vvp_fun_tchk_delay*clock_stream = nullptr;
@@ -363,6 +381,9 @@ class vvp_fun_tchk_setuphold : public vvp_fun_tchk_paired {
       vvp_time64_t data_delay_() const { return exact ? exact_data_ : data_transport->shift; }
       void effective_window_(vvp_time64_t&setup, vvp_time64_t&hold) const;
       void update_simple_();
+	// The net that has edges for this check. made_for_ is 0 then.
+      vvp_net_t*quiet_ = nullptr;
+      unsigned quiet_try_ = 0;
       unsigned condition_values_[2];
       tchk_setting<vvp_time64_t> setup_limit_, hold_limit_;
       bool reference_annotation_open() const;

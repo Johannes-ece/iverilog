@@ -89,6 +89,7 @@ void schedule_evctl(__vpiHandle*handle, double value,
                     waitable_hooks_s*event, uint64_t ecount)
 {
 	// Now add this call to the end of the event list.
+      event->quiet_flush();
       *(event->last) = new evctl_real(handle, value, ecount);
       event->last = &((*(event->last))->next);
 }
@@ -115,6 +116,7 @@ void schedule_evctl(vvp_net_ptr_t ptr, const vvp_vector4_t&value,
                     waitable_hooks_s*event, uint64_t ecount)
 {
 	// Now add this call to the end of the event list.
+      event->quiet_flush();
       *(event->last) = new evctl_vector(ptr, value, offset, wid, ecount);
       event->last = &((*(event->last))->next);
 }
@@ -139,6 +141,7 @@ void schedule_evctl(vvp_array_t memory, unsigned index,
                     waitable_hooks_s*event, uint64_t ecount)
 {
 	// Now add this call to the end of the event list.
+      event->quiet_flush();
       *(event->last) = new evctl_array(memory, index, value, offset, ecount);
       event->last = &((*(event->last))->next);
 }
@@ -162,6 +165,7 @@ void schedule_evctl(vvp_array_t memory, unsigned index,
                     waitable_hooks_s*event, uint64_t ecount)
 {
 	// Now add this call to the end of the event list.
+      event->quiet_flush();
       *(event->last) = new evctl_array_r(memory, index, value, ecount);
       event->last = &((*(event->last))->next);
 }
@@ -181,6 +185,7 @@ void schedule_evctl(vvp_net_ptr_t ptr, const vvp_object_t&value,
                     waitable_hooks_s*event, uint64_t ecount)
 {
 	// Now add this call to the end of the event list.
+      event->quiet_flush();
       *(event->last) = new evctl_object(ptr, value, ecount);
       event->last = &((*(event->last))->next);
 }
@@ -269,10 +274,37 @@ vvp_fun_edge_sa::~vvp_fun_edge_sa()
 
 vthread_t vvp_fun_edge_sa::add_waiting_thread(vthread_t thread)
 {
+      quiet_flush();
       vthread_t tmp = threads_;
       threads_ = thread;
 
       return tmp;
+}
+
+// An event that nothing waits for has no effect.
+bool vvp_fun_edge_sa::quiet_check(vvp_net_ptr_t port, vvp_quiet_clock_s&quiet)
+{
+      const vvp_net_t*net = port.ptr();
+      if (quiet_ || threads_ || event_ctls || net->fil
+	  || bits_[port.port()] != quiet.value) return false;
+      for (vvp_net_ptr_t cur = net->out_ ; cur.ptr() ; cur = cur.ptr()->port[cur.port()])
+	    if (cur.ptr()->fun && !cur.ptr()->fun->quiet_check(cur, quiet)) return false;
+      return true;
+}
+
+void vvp_fun_edge_sa::quiet_begin(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet)
+{
+      quiet_ = quiet.net;
+      for (vvp_net_ptr_t cur = port.ptr()->out_ ; cur.ptr() ; cur = cur.ptr()->port[cur.port()])
+	    if (cur.ptr()->fun) cur.ptr()->fun->quiet_begin(cur, quiet);
+}
+
+void vvp_fun_edge_sa::quiet_end(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet)
+{
+      quiet_ = 0;
+      bits_[port.port()] = static_cast<vvp_bit4_t>(quiet.value);
+      for (vvp_net_ptr_t cur = port.ptr()->out_ ; cur.ptr() ; cur = cur.ptr()->port[cur.port()])
+	    if (cur.ptr()->fun) cur.ptr()->fun->quiet_end(cur, quiet);
 }
 
 void vvp_fun_edge_sa::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
@@ -800,10 +832,27 @@ vvp_fun_event_or_sa::~vvp_fun_event_or_sa()
 
 vthread_t vvp_fun_event_or_sa::add_waiting_thread(vthread_t thread)
 {
+      quiet_flush();
       vthread_t tmp = threads_;
       threads_ = thread;
 
       return tmp;
+}
+
+bool vvp_fun_event_or_sa::quiet_check(vvp_net_ptr_t, vvp_quiet_clock_s&)
+{
+      return !quiet_ && !threads_ && !event_ctls
+	    && base_net_->out_.nil() && !base_net_->fil;
+}
+
+void vvp_fun_event_or_sa::quiet_begin(vvp_net_ptr_t, const vvp_quiet_clock_s&quiet)
+{
+      quiet_ = quiet.net;
+}
+
+void vvp_fun_event_or_sa::quiet_end(vvp_net_ptr_t, const vvp_quiet_clock_s&)
+{
+      quiet_ = 0;
 }
 
 void vvp_fun_event_or_sa::recv_vec4(vvp_net_ptr_t, const vvp_vector4_t&bit,

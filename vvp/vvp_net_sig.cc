@@ -1110,6 +1110,13 @@ void vvp_wire_base::end_splice()
       left_out_ = false;
 }
 
+void vvp_wire_base::end_splice(const vvp_scalar_t&value)
+{
+      splice_store_(value);
+      splice_root_ = 0;
+      left_out_ = false;
+}
+
 void vvp_wire_base::before_add_callback_()
 {
 	// A callback of the driving net may also read the nets behind it

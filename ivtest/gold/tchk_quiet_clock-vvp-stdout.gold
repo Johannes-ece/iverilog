@@ -1,0 +1,167 @@
+200 q=0 qn=1 n=0
+Timing violation: $recrem recovery at 0.5 (module units), interval=0.2 limit=0.6, ivltests/tchk_quiet_clock.v:34, scope=top.dut
+500 q=0 qn=1 n=1
+600 q=x qn=1 n=1
+670 q=x qn=x n=1
+1620 q=0 qn=x n=1
+1650 q=0 qn=1 n=1
+400500 C=0 dC=0 dD=0 dR=1
+Timing violation: $setuphold setup at 401.5 (module units), interval=0.45 limit=0.7, ivltests/tchk_quiet_clock.v:32, scope=top.dut
+401500 q=0 qn=1 n=0
+Timing violation: $recrem recovery at 404.5 (module units), interval=0.4 limit=0.6, ivltests/tchk_quiet_clock.v:34, scope=top.dut
+404500 q=0 qn=1 n=1
+404600 q=x qn=1 n=1
+404670 q=x qn=x n=1
+405620 q=0 qn=x n=1
+405650 q=0 qn=1 n=1
+Timing violation: $recrem recovery at 706.5 (module units), interval=0.4 limit=0.6, ivltests/tchk_quiet_clock.v:34, scope=top.dut
+706500 q=0 qn=1 n=0
+706600 q=x qn=1 n=0
+706670 q=x qn=x n=0
+707620 q=0 qn=x n=0
+707650 q=0 qn=1 n=0
+Timing violation: $setuphold hold at 1006.52 (module units), interval=0.02 limit=0.09, ivltests/tchk_quiet_clock.v:32, scope=top.dut
+1006520 q=0 qn=1 n=1
+1006600 q=x qn=1 n=1
+1006670 q=x qn=x n=1
+1006920 q=0 qn=1 n=1
+Timing violation: $recrem recovery at 1009.5 (module units), interval=0.4 limit=0.6, ivltests/tchk_quiet_clock.v:34, scope=top.dut
+1009500 q=0 qn=1 n=0
+1009600 q=x qn=1 n=0
+1009670 q=x qn=x n=0
+1010620 q=0 qn=x n=0
+1010650 q=0 qn=1 n=0
+Timing violation: $setuphold hold at 1311.5 (module units), interval=0 limit=0.09, ivltests/tchk_quiet_clock.v:32, scope=top.dut
+1311500 q=0 qn=1 n=1
+1311600 q=x qn=1 n=1
+1311670 q=x qn=x n=1
+1311900 q=0 qn=1 n=1
+Timing violation: $recrem recovery at 1314.5 (module units), interval=0.4 limit=0.6, ivltests/tchk_quiet_clock.v:34, scope=top.dut
+1314500 q=0 qn=1 n=0
+1314600 q=x qn=1 n=0
+1314670 q=x qn=x n=0
+1315620 q=0 qn=x n=0
+1315650 q=0 qn=1 n=0
+Timing violation: $setuphold setup at 1614.5 (module units), interval=0.1 limit=0.7, ivltests/tchk_quiet_clock.v:32, scope=top.dut
+1614500 q=0 qn=1 n=1
+1614600 q=x qn=1 n=1
+1614800 q=0 qn=1 n=1
+Timing violation: $recrem recovery at 1617.5 (module units), interval=0.4 limit=0.6, ivltests/tchk_quiet_clock.v:34, scope=top.dut
+1617500 q=0 qn=1 n=0
+1617600 q=x qn=1 n=0
+1617670 q=x qn=x n=0
+1618620 q=0 qn=x n=0
+1618650 q=0 qn=1 n=0
+Timing violation: $recrem recovery at 1920.5 (module units), interval=0.4 limit=0.6, ivltests/tchk_quiet_clock.v:34, scope=top.dut
+1920500 q=0 qn=1 n=1
+1920600 q=x qn=1 n=1
+1920670 q=x qn=x n=1
+1921620 q=0 qn=x n=1
+1921650 q=0 qn=1 n=1
+Timing violation: $setuphold setup at 2223.5 (module units), interval=0.65 limit=0.7, ivltests/tchk_quiet_clock.v:32, scope=top.dut
+2223500 q=0 qn=1 n=0
+Timing violation: $recrem recovery at 2226.5 (module units), interval=0.4 limit=0.6, ivltests/tchk_quiet_clock.v:34, scope=top.dut
+2226500 q=0 qn=1 n=1
+2226600 q=x qn=1 n=1
+2226670 q=x qn=x n=1
+2227620 q=0 qn=x n=1
+2227650 q=0 qn=1 n=1
+Timing violation: $setuphold setup at 2525.5 (module units), interval=0.65 limit=0.7, ivltests/tchk_quiet_clock.v:32, scope=top.dut
+2525500 q=0 qn=1 n=0
+Timing violation: $recrem recovery at 2528.5 (module units), interval=0.4 limit=0.6, ivltests/tchk_quiet_clock.v:34, scope=top.dut
+2528500 q=0 qn=1 n=1
+2528600 q=x qn=1 n=1
+2528670 q=x qn=x n=1
+2529620 q=0 qn=x n=1
+2529650 q=0 qn=1 n=1
+Timing violation: $setuphold setup at 2829.5 (module units), interval=0.65 limit=0.7, ivltests/tchk_quiet_clock.v:32, scope=top.dut
+2829500 q=0 qn=1 n=0
+Timing violation: $recrem recovery at 2832.5 (module units), interval=0.4 limit=0.6, ivltests/tchk_quiet_clock.v:34, scope=top.dut
+2832500 q=0 qn=1 n=1
+2832600 q=x qn=1 n=1
+2832670 q=x qn=x n=1
+2833620 q=0 qn=x n=1
+2833650 q=0 qn=1 n=1
+Timing violation: $setuphold setup at 3134.5 (module units), interval=0.65 limit=0.7, ivltests/tchk_quiet_clock.v:32, scope=top.dut
+3134500 q=0 qn=1 n=0
+Timing violation: $recrem recovery at 3137.5 (module units), interval=0.4 limit=0.6, ivltests/tchk_quiet_clock.v:34, scope=top.dut
+3137500 q=0 qn=1 n=1
+3137600 q=x qn=1 n=1
+3137670 q=x qn=x n=1
+3138620 q=0 qn=x n=1
+3138650 q=0 qn=1 n=1
+Timing violation: $width at 3435.6 (module units), width=0.1 limit=0.3 threshold=0, ivltests/tchk_quiet_clock.v:35, scope=top.dut
+3435600 q=0 qn=1 n=0
+3435600 q=x qn=1 n=0
+3435670 q=x qn=x n=0
+3437000 q=0 qn=1 n=0
+Timing violation: $recrem recovery at 3440 (module units), interval=0.4 limit=0.6, ivltests/tchk_quiet_clock.v:34, scope=top.dut
+3440000 q=0 qn=1 n=1
+3440100 q=x qn=1 n=1
+3440170 q=x qn=x n=1
+3441120 q=0 qn=x n=1
+3441150 q=0 qn=1 n=1
+Timing violation: $width at 3741.7 (module units), width=0.2 limit=0.3 threshold=0, ivltests/tchk_quiet_clock.v:36, scope=top.dut
+3741700 q=0 qn=1 n=0
+3741800 q=x qn=1 n=0
+3741870 q=x qn=x n=0
+3743100 q=0 qn=1 n=0
+Timing violation: $recrem recovery at 3746.5 (module units), interval=0.4 limit=0.6, ivltests/tchk_quiet_clock.v:34, scope=top.dut
+3746500 q=0 qn=1 n=1
+3746600 q=x qn=1 n=1
+3746670 q=x qn=x n=1
+3747620 q=0 qn=x n=1
+3747650 q=0 qn=1 n=1
+4047100 q=x qn=1 n=1
+4047170 q=x qn=x n=1
+4048620 q=0 qn=x n=1
+4048650 q=0 qn=1 n=1
+Timing violation: $recrem recovery at 4051.5 (module units), interval=0.4 limit=0.6, ivltests/tchk_quiet_clock.v:34, scope=top.dut
+4051500 q=0 qn=1 n=0
+4051600 q=x qn=1 n=0
+4051670 q=x qn=x n=0
+4052620 q=0 qn=x n=0
+4052650 q=0 qn=1 n=0
+4351400 C=0 dC=0
+4352800 C=1 dC=1
+4355300 C=0 dC=0
+4358900 C=1 dC=1
+4363600 C=1 dC=1
+4369400 C=0 dC=0
+4370200 forced 1
+Timing violation: $setuphold setup at 4390.5 (module units), interval=0.1 limit=0.7, ivltests/tchk_quiet_clock.v:32, scope=top.dut
+4390500 q=0 qn=1 n=1
+4390600 q=x qn=1 n=1
+4390670 q=x qn=x n=1
+4393400 q=x
+4393600 q=1 qn=x n=1
+4393670 q=1 qn=0 n=1
+4413700 q=1 dC=1
+4414100 q=0 qn=1 n=1
+Timing violation: $recrem recovery at 4417.5 (module units), interval=0.4 limit=0.6, ivltests/tchk_quiet_clock.v:34, scope=top.dut
+4417500 q=0 qn=1 n=0
+4417600 q=x qn=1 n=0
+4417670 q=x qn=x n=0
+4418620 q=0 qn=x n=0
+4418650 q=0 qn=1 n=0
+4718000 edge
+5018000 edge
+5318000 q=0 qn=1 n=1
+5318000 q=x qn=x n=1
+5318400 q=0 qn=1 n=1
+Timing violation: $recrem recovery at 5321.5 (module units), interval=0.4 limit=0.6, ivltests/tchk_quiet_clock.v:34, scope=top.dut
+5321500 q=0 qn=1 n=0
+5321600 q=x qn=1 n=0
+5321670 q=x qn=x n=0
+5322620 q=0 qn=x n=0
+5322650 q=0 qn=1 n=0
+5619540 q=0 qn=1 n=1
+5619600 q=x qn=1 n=1
+5619670 q=x qn=x n=1
+5620620 q=0 qn=x n=1
+5620650 q=0 qn=1 n=1
+5920540 q=0 qn=1 n=0
+5920600 q=x qn=1 n=0
+5920670 q=x qn=x n=0
+5921620 q=0 qn=x n=0
+5921650 q=0 qn=1 n=0

@@ -100,6 +100,80 @@ vvp_fun_tchk_paired::vvp_fun_tchk_paired(int reference_edge, int data_edge)
 {
 }
 
+bool vvp_fun_tchk_paired::quiet_check_(unsigned port, unsigned role,
+                                       vvp_quiet_clock_s&quiet) const
+{
+      if (made_for_ != tchk_settings_version || !simple_) return false;
+      if (!listens_[port]) return true;
+      if (previous_[role] != quiet.value) return false;
+      // The times of the other terminal do not change before the end.
+      if (role == 0) {
+            if (have_data_) quiet.safe_time = std::max(quiet.safe_time, data_time_ + before_);
+      } else {
+            if (have_reference_) quiet.safe_time = std::max(quiet.safe_time, reference_time_ + after_);
+      }
+      return true;
+}
+
+void vvp_fun_tchk_paired::quiet_end_(unsigned port, unsigned role,
+                                     const vvp_quiet_clock_s&quiet)
+{
+      if (!listens_[port]) return;
+      previous_[role] = static_cast<vvp_bit4_t>(quiet.value);
+      const int want = role ? data_edge_ : reference_edge_;
+      vvp_time64_t&time = role ? data_time_ : reference_time_;
+      bool&have = role ? have_data_ : have_reference_;
+      if (quiet.pos_seen && want >= 0) {
+            time = have ? std::max(time, quiet.pos_time) : quiet.pos_time;
+            have = true;
+      }
+      if (quiet.neg_seen && want <= 0) {
+            time = have ? std::max(time, quiet.neg_time) : quiet.neg_time;
+            have = true;
+      }
+}
+
+static inline unsigned recrem_role(unsigned port) { return port & 1; }
+static inline unsigned setuphold_role(unsigned port) { return port == 1 || port == 2; }
+
+bool vvp_fun_tchk_recrem::quiet_check(vvp_net_ptr_t port, vvp_quiet_clock_s&quiet)
+{
+      if (quiet_ || quiet_try_ == vvp_quiet_try) return false;
+      quiet_try_ = vvp_quiet_try;
+      return quiet_check_(port.port(), recrem_role(port.port()), quiet);
+}
+
+void vvp_fun_tchk_recrem::quiet_begin(vvp_net_ptr_t, const vvp_quiet_clock_s&quiet)
+{
+      quiet_ = quiet.net;
+      made_for_ = 0;
+}
+
+void vvp_fun_tchk_recrem::quiet_end(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet)
+{
+      quiet_ = nullptr;
+      quiet_end_(port.port(), recrem_role(port.port()), quiet);
+}
+
+bool vvp_fun_tchk_setuphold::quiet_check(vvp_net_ptr_t port, vvp_quiet_clock_s&quiet)
+{
+      if (quiet_ || quiet_try_ == vvp_quiet_try) return false;
+      quiet_try_ = vvp_quiet_try;
+      return quiet_check_(port.port(), setuphold_role(port.port()), quiet);
+}
+
+void vvp_fun_tchk_setuphold::quiet_begin(vvp_net_ptr_t, const vvp_quiet_clock_s&quiet)
+{
+      quiet_ = quiet.net;
+      made_for_ = 0;
+}
+
+void vvp_fun_tchk_setuphold::quiet_end(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet)
+{
+      quiet_ = nullptr;
+      quiet_end_(port.port(), setuphold_role(port.port()), quiet);
+}
+
 vvp_fun_tchk_width::vvp_fun_tchk_width(int start_edge,
                                       vvp_time64_t limit,
                                       vvp_time64_t threshold,
@@ -134,6 +208,35 @@ void vvp_fun_tchk_width::recv_vec4(vvp_net_ptr_t port,
             if (threshold_ < width && width < limit_)
                   violation(now, width);
       }
+}
+
+bool vvp_fun_tchk_width::quiet_check(vvp_net_ptr_t port, vvp_quiet_clock_s&quiet)
+{
+      if (mode_ == OFF) return true;
+      if (mode_ != SIMPLE) return false;
+      if (!accepts_input(port)) return true;
+      if (previous_ != quiet.value || !have_opening_ || limit_ > UINT32_MAX) return false;
+      const uint32_t limit = limit_;
+      if (start_edge_ == 1) {
+            quiet.pos_time = std::max(quiet.pos_time, opening_time_);
+            quiet.min_high = std::max(quiet.min_high, limit);
+      } else {
+            quiet.neg_time = std::max(quiet.neg_time, opening_time_);
+            quiet.min_low = std::max(quiet.min_low, limit);
+      }
+      return true;
+}
+
+void vvp_fun_tchk_width::quiet_begin(vvp_net_ptr_t, const vvp_quiet_clock_s&)
+{
+}
+
+void vvp_fun_tchk_width::quiet_end(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet)
+{
+      if (mode_ == OFF || !accepts_input(port)) return;
+      previous_ = static_cast<vvp_bit4_t>(quiet.value);
+      if (start_edge_ == 1 ? quiet.pos_seen : quiet.neg_seen)
+            opening_time_ = start_edge_ == 1 ? quiet.pos_time : quiet.neg_time;
 }
 
 /* Timing checks deliver the declared notifier and actual timing callback.
@@ -641,7 +744,10 @@ void vvp_fun_tchk_recrem::recv_vec4(vvp_net_ptr_t port,
                                        const vvp_vector4_t& value,
                                        vvp_context_t)
 {
-      if (made_for_ != tchk_settings_version) update_simple_();
+      if (made_for_ != tchk_settings_version) {
+            if (quiet_) quiet_->quiet_end();
+            update_simple_();
+      }
       if (simple_) {
             const unsigned from = port.port();
             const unsigned role = from & 1;
@@ -804,6 +910,31 @@ void vvp_fun_tchk_delay::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t& valu
 
 // Distance between the paired data and reference deliveries. A joint RR
 // adds the same clock shift to both, leaving this SH window unchanged.
+// Without a shift the output is another net with the same value.
+bool vvp_fun_tchk_delay::quiet_check(vvp_net_ptr_t port, vvp_quiet_clock_s&quiet)
+{
+      vvp_net_t*net = port.ptr();
+      net->quiet_end();
+      if (exact_ || shift || net->fil || last_raw_ != quiet.value
+          || !data_delivered_or_queued_ || !transport_started_) return false;
+      for (vvp_net_ptr_t cur = net->out_ ; cur.ptr() ; cur = cur.ptr()->port[cur.port()])
+            if (cur.ptr()->fun && !cur.ptr()->fun->quiet_check(cur, quiet)) return false;
+      return true;
+}
+
+void vvp_fun_tchk_delay::quiet_begin(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet)
+{
+      for (vvp_net_ptr_t cur = port.ptr()->out_ ; cur.ptr() ; cur = cur.ptr()->port[cur.port()])
+            if (cur.ptr()->fun) cur.ptr()->fun->quiet_begin(cur, quiet);
+}
+
+void vvp_fun_tchk_delay::quiet_end(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet)
+{
+      last_raw_ = static_cast<vvp_bit4_t>(quiet.value);
+      for (vvp_net_ptr_t cur = port.ptr()->out_ ; cur.ptr() ; cur = cur.ptr()->port[cur.port()])
+            if (cur.ptr()->fun) cur.ptr()->fun->quiet_end(cur, quiet);
+}
+
 const char* vvp_fun_tchk_delay::relative_shift(const vvp_fun_tchk_setuphold* changed,
                            vvp_time64_t setup, vvp_time64_t hold, bool negative,
                            vvp_time64_t& next) const
@@ -1087,7 +1218,10 @@ void vvp_fun_tchk_setuphold::recv_vec4(vvp_net_ptr_t port,
                                        const vvp_vector4_t& value,
                                        vvp_context_t)
 {
-      if (made_for_ != tchk_settings_version) update_simple_();
+      if (made_for_ != tchk_settings_version) {
+            if (quiet_) quiet_->quiet_end();
+            update_simple_();
+      }
       if (simple_) {
             const unsigned from = port.port();
             const unsigned role = from == 1 || from == 2;

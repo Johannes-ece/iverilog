@@ -484,6 +484,9 @@ class vvp_wire_base  : public vvp_net_fil_t, public vvp_signal_value {
       void begin_splice(vvp_net_t*root, bool left_out)
       { splice_root_ = root; left_out_ = left_out; }
       void end_splice();
+	// The same, but the value is not the one the root has now.
+      void end_splice(const vvp_scalar_t&value);
+      vvp_net_t*splice_root() const { return splice_root_; }
 
     protected:
       void before_add_callback_() override;

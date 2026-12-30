@@ -245,6 +245,10 @@ class vvp_fun_modpath_src  : public vvp_net_fun_t {
                      vvp_context_t) override;
       virtual bool test_vec4(const vvp_vector4_t&bit);
 
+	// Edges for the source may only have been noted so far.
+      void quiet_flush() const
+      { if (source_->quiet_) source_->quiet_->quiet_end(); }
+
       void get_delay12(vvp_time64_t out[12]) const;
       void put_delay12(const vvp_time64_t in[12]);
 
@@ -278,6 +282,17 @@ class vvp_fun_modpath_src  : public vvp_net_fun_t {
       const vvp_path_cond*condition_;
       bool condition_flag_;
       bool waiting_for_edge_;
+	// The net that has edges for this source, or nil.
+      vvp_net_t*quiet_ = 0;
+    protected:
+      void quiet_wake_(vvp_time64_t time)
+      {
+	    if (waiting_for_edge_ || time > wake_time_) wake_time_ = time;
+	    waiting_for_edge_ = false;
+      }
+      void quiet_set_(vvp_net_t*net) { quiet_ = net; }
+      bool quiet_is_set_() const { return quiet_ != 0; }
+    private:
 	// Keep the state that changes with every input event together,
 	// ahead of the delays.
       vvp_time64_t delay_[12];
@@ -294,6 +309,9 @@ class vvp_fun_modpath_edge  : public vvp_fun_modpath_src {
       vvp_fun_modpath_edge(vvp_time64_t del[12], bool pos, bool neg);
 
       bool test_vec4(const vvp_vector4_t&bit) override;
+      bool quiet_check(vvp_net_ptr_t port, vvp_quiet_clock_s&quiet) override;
+      void quiet_begin(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet) override;
+      void quiet_end(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet) override;
 
     private:
       vvp_bit4_t old_value_;

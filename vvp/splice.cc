@@ -45,7 +45,7 @@ void vvp_splice_add_net(vvp_net_t*net)
 }
 
 // The wire filter of a scalar net that can take part, or nil.
-static vvp_wire_base* plain_wire(vvp_net_t*net)
+static vvp_wire_base* plain_wire(const vvp_net_t*net)
 {
       vvp_net_fil_t*fil = net->fil;
       if (!fil || (typeid(*fil) != typeid(vvp_wire_vec4) &&
@@ -100,8 +100,34 @@ static void set_filtered(vvp_net_t*src, bool flag)
 	    static_cast<vvp_fun_intermodpath*>(src->fun)->set_filtered(flag);
 }
 
+/*
+ * The root must be a net that ends this before anything else concerns it,
+ * and the value has to be the same with strengths.
+ */
+bool vvp_quiet_can_read(const vvp_net_t*root, const vvp_net_t*net, vvp_bit4_t value)
+{
+      const vvp_wire_base*wire = plain_wire(net);
+      const vvp_scalar_t strong (value, 6, 6);
+      if (!wire || wire->splice_root() || !wire->splice_value_matches(strong)) return false;
+
+      vvp_scalar_t now;
+      if (!root->fil) {
+	    if (!root->fun || typeid(*root->fun) != typeid(vvp_fun_intermodpath))
+		  return false;
+	    return static_cast<const vvp_fun_intermodpath*>(root->fun)->output_scalar(now)
+		  && now.eeq(strong);
+      }
+
+	// A net that others are left out behind has the hooks for the end.
+      const vvp_wire_base*drive = plain_wire(root);
+      return drive && drive->splice_root() == root
+	    && typeid(*root->fil) == typeid(vvp_wire_vec4)
+	    && drive->scalar_value(0).eeq(strong);
+}
+
 static void splice_nets()
 {
+      vvp_quiet_end_all();
       for (vvp_net_t*src : all_nets) {
 	      // A net that is left out drives nothing.
 	    auto pos = roots.find(src);
@@ -159,12 +185,17 @@ static void unsplice_group(vvp_net_t*src)
 
 void vvp_unsplice(vvp_net_t*net)
 {
+      net->quiet_end();
+      if (const vvp_wire_base*wire = dynamic_cast<const vvp_wire_base*>(net->fil))
+	    if (vvp_net_t*root = wire->splice_root()) root->quiet_end();
+
       auto pos = roots.find(net);
       if (pos != roots.end()) unsplice_group(pos->second);
 }
 
 void vvp_unsplice_all(void)
 {
+      vvp_quiet_end_all();
       if (groups.empty()) return;
 
       while (!groups.empty())

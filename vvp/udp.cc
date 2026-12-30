@@ -1034,6 +1034,7 @@ inline void vvp_udp_fun_core::input_(unsigned port, const vvp_vector4_t&bit)
       assert(bit.size() == 1);
 
       if (memo_def_) {
+	    if (quiet_) quiet_->quiet_end();
 	    vvp_bit4_t val = bit.value(0);
 	    const unsigned value = val == BIT4_0 ? 0 : val == BIT4_1 ? 1 : 2;
 	    const unsigned shift = 2*port;
@@ -1073,6 +1074,32 @@ inline void vvp_udp_fun_core::input_(unsigned port, const vvp_vector4_t&bit)
       set_output_(def_->calculate_output(current_, prev, cur_out_));
 }
 
+
+// Is the output the same after any number of edges at the port?
+bool vvp_udp_fun_core::quiet_check(vvp_net_ptr_t port, vvp_quiet_clock_s&quiet)
+{
+      if (!memo_def_ || quiet_ || quiet_try_ == vvp_quiet_try) return false;
+      quiet_try_ = vvp_quiet_try;
+      const unsigned pin = port.port();
+      const unsigned shift = 2*pin;
+      if (((inputs_ >> shift) & 3) != quiet.value) return false;
+      const unsigned low = inputs_ & ~(3U << shift);
+      const unsigned high = low | (1U << shift);
+      return memo_def_->next_output(high, pin, 0, cur_out_) == cur_out_
+	    && memo_def_->next_output(low, pin, 1, cur_out_) == cur_out_;
+}
+
+void vvp_udp_fun_core::quiet_begin(vvp_net_ptr_t, const vvp_quiet_clock_s&quiet)
+{
+      quiet_ = quiet.net;
+}
+
+void vvp_udp_fun_core::quiet_end(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet)
+{
+      quiet_ = 0;
+      const unsigned shift = 2*port.port();
+      inputs_ = (inputs_ & ~(3U << shift)) | (unsigned(quiet.value) << shift);
+}
 
 void vvp_udp_fun_core::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
 				 vvp_context_t)

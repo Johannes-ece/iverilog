@@ -18,6 +18,8 @@
  */
 
 # include  "logic.h"
+# include  "vvp_net_sig.h"
+# include  "splice.h"
 # include  "compile.h"
 # include  "bufif.h"
 # include  "npmos.h"
@@ -237,6 +239,40 @@ vvp_fun_bufz::~vvp_fun_bufz()
  * The bufz is similar to the buf device, except that it does not
  * bother translating z bits to x.
  */
+/*
+ * The net takes its value from the driving net while edges are only noted,
+ * in the same way as a net that is left out, see splice.h.
+ */
+bool vvp_fun_bufz::quiet_check(vvp_net_ptr_t port, vvp_quiet_clock_s&quiet)
+{
+      if (port.port() != 0) return true;
+      vvp_net_t*net = port.ptr();
+	// The net that drives this one saves more.
+      net->quiet_end();
+      if (!vvp_quiet_can_read(quiet.net, net,
+			      static_cast<vvp_bit4_t>(quiet.value))) return false;
+      for (vvp_net_ptr_t cur = net->out_ ; cur.ptr() ; cur = cur.ptr()->port[cur.port()])
+	    if (cur.ptr()->fun && !cur.ptr()->fun->quiet_check(cur, quiet)) return false;
+      return true;
+}
+
+void vvp_fun_bufz::quiet_begin(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet)
+{
+      if (port.port() != 0) return;
+      static_cast<vvp_wire_base*>(port.ptr()->fil)->begin_splice(quiet.net, true);
+      for (vvp_net_ptr_t cur = port.ptr()->out_ ; cur.ptr() ; cur = cur.ptr()->port[cur.port()])
+	    if (cur.ptr()->fun) cur.ptr()->fun->quiet_begin(cur, quiet);
+}
+
+void vvp_fun_bufz::quiet_end(vvp_net_ptr_t port, const vvp_quiet_clock_s&quiet)
+{
+      if (port.port() != 0) return;
+      static_cast<vvp_wire_base*>(port.ptr()->fil)->end_splice(
+	    vvp_scalar_t(static_cast<vvp_bit4_t>(quiet.value), 6, 6));
+      for (vvp_net_ptr_t cur = port.ptr()->out_ ; cur.ptr() ; cur = cur.ptr()->port[cur.port()])
+	    if (cur.ptr()->fun) cur.ptr()->fun->quiet_end(cur, quiet);
+}
+
 void vvp_fun_bufz::recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
                              vvp_context_t)
 {
